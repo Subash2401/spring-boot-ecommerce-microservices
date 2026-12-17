@@ -15,7 +15,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 	
 	Optional<Payment> findByOrderId(Long orderId);
 
-	// Admin orders page: the payments of up to one page of orders (order_id is unique)
 	List<Payment> findByOrderIdIn(List<Long> orderIds);
 
 	List<Payment> findByStatusAndUpdatedAtBefore(PaymentStatus status, LocalDateTime time);

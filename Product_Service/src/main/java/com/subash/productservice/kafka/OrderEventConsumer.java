@@ -21,7 +21,6 @@ public class OrderEventConsumer {
 
 	@KafkaListener(topics = "${kafka.topic.order-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; KafkaErrorConfig sends it to the DLT without retries
 		OrderEvent event = jsonMapper.readValue(message, OrderEvent.class);
 
 		if ("CANCELLED".equals(event.status())) {
@@ -35,9 +34,7 @@ public class OrderEventConsumer {
 			log.warn("Skipping OrderEvent {} with no items", event.orderId());
 			return;
 		}
-		// The first delivery decides; a redelivered event re-sends the same decision.
-		// Every step is safe to repeat (see InventoryService), and publish() waits for Kafka,
-		// so the offset is committed only after the InventoryEvent is really sent.
+		// The first delivery decides; a redelivery re-sends the same decision
 		Reservation reservation = inventoryService.startOrResume(event.orderId(), event.items());
 		String result = reservation.getStatus();
 		if ("RESERVING".equals(result)) {

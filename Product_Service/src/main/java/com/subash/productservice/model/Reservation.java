@@ -24,6 +24,6 @@ public class Reservation {
 	@Indexed(unique = true)
 	private Long orderId;
 	private List<OrderEventItem> items;
-	// RESERVING -> RESERVED or REJECTED; RESERVED -> CONFIRMED (paid) or RELEASED
+	// RESERVING -> RESERVED or REJECTED; RESERVED -> CONFIRMED or RELEASED
 	private String status;
 }

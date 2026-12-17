@@ -11,8 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// Body of POST and PUT /products. Only the fields an admin may set:
-// id and version are never taken from the request.
+// id and version are never taken from the request
 @Getter
 @Setter
 @NoArgsConstructor

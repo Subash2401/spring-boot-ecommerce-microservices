@@ -7,7 +7,6 @@ public interface PaymentGateway {
 
 	boolean charge(Long orderId, BigDecimal amount);
 
-	// What the gateway recorded for this order: true = charged, false = declined,
-	// empty = it never received a charge. Used to resolve payments stuck in PROCESSING.
+	// empty = the gateway never received a charge
 	Optional<Boolean> findResult(Long orderId);
 }

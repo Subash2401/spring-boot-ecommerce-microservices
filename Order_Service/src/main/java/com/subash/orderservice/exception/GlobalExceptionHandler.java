@@ -90,7 +90,7 @@ public class GlobalExceptionHandler {
 				.body(new ErrorResponse(405, "Request method '" + ex.getMethod() + "' is not supported"));
 	}
 
-	// @PreAuthorize failures; without this the catch-all below would turn them into 500
+	// Without this the catch-all would turn @PreAuthorize failures into 500
 	@ExceptionHandler(AccessDeniedException.class)
 	public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ErrorResponse(403, "Access is denied"));

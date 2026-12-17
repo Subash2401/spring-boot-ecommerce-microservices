@@ -101,23 +101,19 @@
 			<optional>true</optional>
 		</dependency>
 
-		<!-- OpenAPI (Swagger) docs: serves this service's spec at /v3/api-docs (the UI is in the gateway) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
 			<version>${springdoc.version}</version>
 		</dependency>
-		<!-- Flyway: creates and upgrades the database schema from src/main/resources/db/migration -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
-		<!-- Flyway support for MySQL (version from Spring Boot) -->
 		<dependency>
 			<groupId>org.flywaydb</groupId>
 			<artifactId>flyway-mysql</artifactId>
 		</dependency>
-		<!-- Tests: JUnit + Mockito (starter-test), @DataJpaTest slices, and a real MySQL in a throwaway Docker container (Testcontainers) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
@@ -157,7 +153,7 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
-			<!-- Tests run in UTC, like the services themselves (TimeZone.setDefault in main) -->
+			<!-- UTC, like the services -->
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>

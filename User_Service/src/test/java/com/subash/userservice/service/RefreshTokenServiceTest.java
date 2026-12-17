@@ -25,8 +25,6 @@ import com.subash.userservice.exception.InvalidRefreshTokenException;
 import com.subash.userservice.repository.RefreshTokenRepository;
 import com.subash.userservice.service.RefreshTokenService.IssuedToken;
 
-// Unit tests for refresh-token rotation. No Spring, no database: Mockito fakes the repository.
-// (RefreshTokenIntegrationTest checks the same rules against a real MySQL.)
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceTest {
 
@@ -38,7 +36,6 @@ class RefreshTokenServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		// The @Value fields Spring would fill from jwt.refresh-idle-days / jwt.refresh-max-days
 		ReflectionTestUtils.setField(refreshTokenService, "idleDays", 7L);
 		ReflectionTestUtils.setField(refreshTokenService, "maxDays", 30L);
 	}
@@ -48,11 +45,9 @@ class RefreshTokenServiceTest {
 		IssuedToken issued = refreshTokenService.createForLogin(7L);
 
 		RefreshToken saved = savedToken();
-		// the database never sees the token itself, only its SHA-256 (64 hex characters)
 		assertThat(saved.getTokenHash()).hasSize(64).isNotEqualTo(issued.value());
 		assertThat(saved.getExpiresAt()).isBetween(LocalDateTime.now().plusDays(7).minusMinutes(1),
 				LocalDateTime.now().plusDays(7));
-		// the whole login session ends after 30 days, however often it is refreshed
 		assertThat(saved.getFamilyExpiresAt()).isAfter(LocalDateTime.now().plusDays(29));
 	}
 
@@ -60,7 +55,7 @@ class RefreshTokenServiceTest {
 	void rotate_validToken_usesItUp_andGivesANewOneInTheSameFamily() {
 		RefreshToken current = token(false, LocalDateTime.now().plusDays(1));
 		when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(current));
-		when(refreshTokenRepository.markUsed(current.getId())).thenReturn(1); // we were first
+		when(refreshTokenRepository.markUsed(current.getId())).thenReturn(1);
 
 		IssuedToken next = refreshTokenService.rotate("presented-token");
 
@@ -70,11 +65,9 @@ class RefreshTokenServiceTest {
 
 	@Test
 	void rotate_tokenThatWasAlreadyUsed_endsTheWholeSession() {
-		// Someone presents a token that was already rotated: maybe it was stolen. The safe
-		// answer is to revoke every token of that login, so the thief's copy dies too.
 		RefreshToken used = token(false, LocalDateTime.now().plusDays(1));
 		when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(used));
-		when(refreshTokenRepository.markUsed(used.getId())).thenReturn(0); // someone used it before us
+		when(refreshTokenRepository.markUsed(used.getId())).thenReturn(0);
 
 		assertThatThrownBy(() -> refreshTokenService.rotate("presented-token"))
 				.isInstanceOf(InvalidRefreshTokenException.class);

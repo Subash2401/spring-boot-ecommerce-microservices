@@ -1,7 +1,3 @@
-// Cart + checkout.
-// 1. Check every cart line against the current product (GET /products/{id}): removed products
-//    are dropped, quantities are limited to the stock, names and prices are refreshed.
-// 2. "Place order" sends POST /orders { items: [{ productId, quantity }] } and opens the pay page.
 
 import { api, ApiError } from '../api.js';
 import { MAX_QUANTITY } from '../config.js';
@@ -16,13 +12,12 @@ import {
 const cartBox = document.getElementById('cart');
 const message = document.getElementById('message');
 
-// Current stock per productId, filled by checkAgainstStock()
 const stockById = new Map();
 
 async function checkAgainstStock() {
 	const notes = [];
 	const checked = [];
-	// One request at a time: a 50-line cart sent all at once would hit the gateway's rate limit.
+	// One request at a time: a big cart would hit the gateway's rate limit
 	for (const line of getCart()) {
 		try {
 			const product = await api('/products/' + encodeURIComponent(line.productId), { auth: false });
@@ -42,7 +37,7 @@ async function checkAgainstStock() {
 			if (error instanceof ApiError && error.status === 404) {
 				notes.push(line.name + ' is no longer sold and was removed.');
 			} else {
-				throw error; // server problem: keep the cart as it is
+				throw error;
 			}
 		}
 	}
@@ -67,7 +62,6 @@ function render() {
 			value: String(line.quantity), 'aria-label': 'Quantity of ' + line.name,
 			on: {
 				change: (event) => {
-					// Keep the number between 1 and the stock (or 100)
 					let quantity = Math.floor(Number(event.target.value));
 					if (!Number.isFinite(quantity) || quantity < 1) {
 						quantity = 1;
@@ -119,7 +113,7 @@ function render() {
 
 async function placeOrder(button) {
 	if (!isLoggedIn()) {
-		goToLogin(); // comes back to the cart after logging in
+		goToLogin();
 		return;
 	}
 	clearAlert(message);
@@ -131,13 +125,12 @@ async function placeOrder(button) {
 			updateCartBadge();
 			location.href = 'pay.html?orderId=' + order.id;
 		} catch (error) {
-			// 400: unknown product / wrong quantity; 503: product service busy (cart is kept)
 			showError(message, error, 'The order could not be placed.');
 		}
 	});
 }
 
-// Start (guests may see the cart too; an admin is sent to the admin pages)
+// Start (admins are sent to the admin pages)
 await restoreSession().catch(() => false);
 if (!leaveShopIfAdmin()) {
 	renderNavbar('cart.html');

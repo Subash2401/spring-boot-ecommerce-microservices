@@ -22,15 +22,13 @@ public class PaymentTimeoutScheduler {
 	private final OrderRepository orderRepository;
 	private final OrderService orderService;
 
-	// Safety net only: Payment Service owns the payment deadline (PaymentExpiryJob, EXPIRED event).
-	// This catches orders whose EXPIRED event never arrived.
+	// Safety net only: Payment owns the deadline
 	@Value("${order.payment-timeout-minutes:60}")
 	private long timeoutMinutes;
 
 	@Value("${order.pending-timeout-minutes:5}")
 	private long pendingTimeoutMinutes;
 
-	// A PENDING order is cancelled after this many hours even if its event never left the outbox
 	private static final long PENDING_HARD_LIMIT_HOURS = 24;
 
 	@Scheduled(fixedDelay = 60000)
@@ -49,9 +47,7 @@ public class PaymentTimeoutScheduler {
 	@Scheduled(fixedDelay = 60000)
 	@SchedulerLock(name = "pendingTimeoutJob", lockAtMostFor = "PT50S")
 	public void cancelStuckOrders() {
-		// The 5 minutes start when the OrderEvent actually reached Kafka (outbox row SENT), not when
-		// the order was created. While Kafka is down the event waits in the outbox, and the
-		// order waits too instead of being cancelled for nothing.
+		// Counted from when the event reached Kafka, so a Kafka outage cancels nothing
 		LocalDateTime now = LocalDateTime.now();
 		LocalDateTime sentBefore = now.minusMinutes(pendingTimeoutMinutes);
 		LocalDateTime createdBefore = now.minusHours(PENDING_HARD_LIMIT_HOURS);

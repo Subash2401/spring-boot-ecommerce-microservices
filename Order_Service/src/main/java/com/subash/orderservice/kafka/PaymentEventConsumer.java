@@ -24,7 +24,6 @@ public class PaymentEventConsumer {
 			exclude = JacksonException.class)
 	@KafkaListener(topics = "${kafka.topic.payment-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; exclude above sends it to the DLT without retries
 		PaymentEvent event = jsonMapper.readValue(message, PaymentEvent.class);
 
 		if (event.orderId() == null || event.userId() == null) {

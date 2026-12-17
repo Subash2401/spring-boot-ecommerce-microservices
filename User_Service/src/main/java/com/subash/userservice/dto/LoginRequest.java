@@ -7,10 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// No format check on the username here: a wrong username must get the same
-// "Invalid username or password" as a wrong password. Only whitespace is refused: no account
-// can have it in its username or password, so that error reveals nothing.
-// Whitespace checks first, the other checks only when they pass (see WhitespaceChecks).
+// No format check: a wrong username must get the same 401 as a wrong password
 @GroupSequence({ WhitespaceChecks.class, LoginRequest.class })
 @Getter
 @Setter

@@ -1,10 +1,4 @@
-// Shows a recovery code ONCE, with a "Download (.txt)" button.
-// Used after sign-up (register.js) and after a password reset (forgot-password.js).
-//
-// The recovery code is the only way back into an account when the password is forgotten
-// (there is no email). The server stores only a hash of it and can never show it again, so
-// the user must save it now. The "Continue" button stays disabled until the user has
-// downloaded the file or ticked "I have saved my recovery code".
+// The server keeps only a hash, so Continue waits until the code is saved
 
 import { el } from './ui.js';
 
@@ -47,8 +41,6 @@ function enableContinue(button, enabled) {
 	button.setAttribute('aria-disabled', String(!enabled));
 }
 
-// Builds a small text file in the browser and "clicks" a download link for it.
-// Nothing is sent to any server: the file is made from the code already on the page.
 function downloadCode(username, code) {
 	const text = 'E-Cart recovery code\r\n\r\n'
 		+ 'Username:      ' + username + '\r\n'
@@ -56,11 +48,11 @@ function downloadCode(username, code) {
 		+ 'Keep this file somewhere safe. You need the code to reset a forgotten password.\r\n'
 		+ 'Each code works once: after a reset you get a new one.\r\n';
 	const file = new Blob([text], { type: 'text/plain' });
-	const url = URL.createObjectURL(file); // a temporary "blob:" address for the file
+	const url = URL.createObjectURL(file);
 	const link = el('a', { href: url, download: 'e-cart-recovery-code.txt' });
 	document.body.append(link);
 	link.click();
 	link.remove();
-	// Give the browser a moment to start the download before the temporary address is freed
+	// Let the download start before the address is freed
 	setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

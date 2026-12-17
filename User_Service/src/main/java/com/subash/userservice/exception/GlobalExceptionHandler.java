@@ -51,7 +51,6 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new ErrorResponse(400, ex.getMessage()));
 	}
 
-	// A required ?parameter is missing, e.g. GET /users/names without ?ids=
 	@ExceptionHandler(MissingServletRequestParameterException.class)
 	public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
 		return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -69,14 +68,13 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse(401, ex.getMessage()));
 	}
 
-	// Only from /users/refresh; a locked account at login gets the generic 401 below
+	// Only from /users/refresh; login answers the generic 401
 	@ExceptionHandler(AccountLockedException.class)
 	public ResponseEntity<ErrorResponse> handleAccountLocked(AccountLockedException ex) {
 		return ResponseEntity.status(HttpStatus.LOCKED).body(new ErrorResponse(423, ex.getMessage()));
 	}
 
-	// Unknown username, wrong password or locked account: always the same answer, so it never
-	// reveals whether a username exists
+	// One answer for every failure, so it never reveals whether a username exists
 	@ExceptionHandler(InvalidRecoveryCodeException.class)
 	public ResponseEntity<ErrorResponse> handleInvalidRecoveryCode(InvalidRecoveryCodeException ex) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse(401, ex.getMessage()));

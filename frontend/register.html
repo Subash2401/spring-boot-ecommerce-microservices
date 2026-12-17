@@ -3,7 +3,6 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<!-- See login.html for what the Content-Security-Policy does. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src http://localhost:8080; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 	<title>Register - E-Cart</title>
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
@@ -15,12 +14,10 @@
 
 	<main class="container py-5">
 		<div class="auth-box mx-auto card shadow-sm">
-			<!-- After sign-up the form is hidden and the recovery code is shown here (js/recovery-code.js) -->
 			<div id="recovery" class="card-body p-4 d-none"></div>
 			<div id="register-box" class="card-body p-4">
 				<h1 class="h4 mb-4">Create an account</h1>
 				<div id="message"></div>
-				<!-- The limits match the backend's RegisterRequest validation -->
 				<form id="register-form" novalidate>
 					<div class="mb-3">
 						<label for="name" class="form-label">Name</label>

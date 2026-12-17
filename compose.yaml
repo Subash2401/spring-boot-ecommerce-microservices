@@ -1,8 +1,5 @@
 name: ecommerce
 
-# ---- Shared pieces, reused below with "<<: *name" (same idea as in compose.prod.yaml) -----
-
-# Environment the gateway and the five business services need
 x-spring-env: &spring-env
   CONFIG_USERNAME: ${CONFIG_USERNAME}
   CONFIG_PASSWORD: ${CONFIG_PASSWORD}
@@ -11,10 +8,9 @@ x-spring-env: &spring-env
   EUREKA_PASSWORD: ${EUREKA_PASSWORD}
   EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USERNAME}:${EUREKA_PASSWORD}@eureka:8761/eureka/
   JWT_SECRET: ${JWT_SECRET}
-  # TieredStopAtLevel=1 (faster startup): dev only, not in compose.prod.yaml
+  # Faster startup, dev only
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -XX:TieredStopAtLevel=1"
 
-# The business services start only when their infrastructure is healthy
 x-depends-on-core: &depends-on-core
   kafka:
     condition: service_healthy
@@ -75,10 +71,7 @@ services:
       - ./mongo-init:/docker-entrypoint-initdb.d:ro
     mem_limit: 512m
     healthcheck:
-      # A port check, not mongosh: mongosh starts a Node.js program every 10 s, which on a busy
-      # machine took over a minute and made mongo flap to unhealthy (same reason as kafka).
-      # $(hostname), not 127.0.0.1: on the first start the init scripts run on a temporary
-      # server that listens only on 127.0.0.1, so this check waits for the real server.
+      # Port check, not mongosh (too slow, flapped); $(hostname): skips the init-script server on 127.0.0.1
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/$$(hostname)/27017"]
       interval: 10s
       timeout: 5s
@@ -90,14 +83,12 @@ services:
     ports:
       - "127.0.0.1:9092:9092"
     environment:
-      # The 3 doors
       KAFKA_LISTENERS: HOST://:9092,DOCKER://:29092,CONTROLLER://:9093
       KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,DOCKER:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: DOCKER
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
-      # Single-node KRaft setup
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -106,27 +97,21 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      # Memory cap
       KAFKA_HEAP_OPTS: "-Xmx512m -Xms512m"
     volumes:
       - kafka-data:/var/lib/kafka/data
     mem_limit: 768m
     healthcheck:
-      # A port check, not kafka-broker-api-versions.sh: that started a whole JVM every 15s,
-      # which on a memory-starved Docker VM itself timed out and made kafka flap to unhealthy
+      # Port check, not a JVM tool: that timed out on a busy VM
       test: ["CMD-SHELL", "nc -z localhost 9092"]
       interval: 15s
       timeout: 10s
       retries: 10
       start_period: 30s
 
-  # Only holds the gateway's rate-limit counters, so nothing is saved to disk
   redis:
     image: redis:7-alpine
-    # Persistence: every write is appended to a log in /data (appendonly) and forced to
-    # disk before Redis answers (appendfsync always), so no entry of the block list of
-    # deleted users is lost, not even in a crash. --save '' turns off the extra snapshot
-    # files; the log alone is enough.
+    # AOF with fsync always: no block-list entry is lost, even in a crash
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --save '' --appendonly yes --appendfsync always --maxmemory 48mb --maxmemory-policy allkeys-lru"]
     volumes:
       - redis-data:/data
@@ -153,9 +138,7 @@ services:
       CONFIG_GIT_USERNAME: ${CONFIG_GIT_USERNAME}
       CONFIG_GIT_SEARCH_PATHS: ${CONFIG_GIT_SEARCH_PATHS:-}
       GITLAB_TOKEN: ${GITLAB_TOKEN}
-      # TieredStopAtLevel=1 (faster startup): dev only, remove for production
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -XX:TieredStopAtLevel=1"
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 384m
     healthcheck:
@@ -172,9 +155,7 @@ services:
     environment:
       EUREKA_USERNAME: ${EUREKA_USERNAME}
       EUREKA_PASSWORD: ${EUREKA_PASSWORD}
-      # TieredStopAtLevel=1 (faster startup): dev only, remove for production
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65 -XX:TieredStopAtLevel=1"
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 384m
     healthcheck:
@@ -193,11 +174,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/userdb?createDatabaseIfNotExist=true
       SPRING_DATASOURCE_USERNAME: user_svc
       SPRING_DATASOURCE_PASSWORD: ${USER_DB_PASSWORD}
-      # Redis: the block list of deleted users (read by the gateway)
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
-      # First admin, created at startup only while no admin exists (empty = off)
+      # Created only while no admin exists (empty = off)
       APP_ADMIN_USERNAME: ${ADMIN_USERNAME}
       APP_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     depends_on:
@@ -207,7 +187,6 @@ services:
         condition: service_healthy
       <<: *depends-on-core
     restart: on-failure
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 512m
     healthcheck:
@@ -223,7 +202,6 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       <<: *spring-env
-      # Redis for the RequestRateLimiter filter
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -235,7 +213,6 @@ services:
       redis:
         condition: service_healthy
     restart: on-failure
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 384m
     healthcheck:
@@ -258,7 +235,6 @@ services:
         condition: service_healthy
       <<: *depends-on-core
     restart: on-failure
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 384m
     healthcheck:
@@ -283,7 +259,6 @@ services:
         condition: service_healthy
       <<: *depends-on-core
     restart: on-failure
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 512m
     healthcheck:
@@ -308,7 +283,6 @@ services:
         condition: service_healthy
       <<: *depends-on-core
     restart: on-failure 
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 512m
     healthcheck:
@@ -331,7 +305,6 @@ services:
         condition: service_healthy
       <<: *depends-on-core
     restart: on-failure
-    # Spring needs more than the default 10s to shut down cleanly under load
     stop_grace_period: 30s
     mem_limit: 512m
     healthcheck:

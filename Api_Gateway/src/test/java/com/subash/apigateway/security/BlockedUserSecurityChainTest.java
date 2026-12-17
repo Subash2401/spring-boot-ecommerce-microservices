@@ -31,14 +31,7 @@ import com.nimbusds.jwt.SignedJWT;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
-// The block list through the REAL security chain from SecurityConfig: the real JWT check
-// (HS256 signature, expiry), then BlockedUserFilter at its real place in the chain.
-// Only Redis is faked (it "contains" exactly the key blocked-user:2), and the services behind
-// the gateway are replaced by a handler that answers 200.
-//
-// This is the test that would have caught the production bug: the filter read the user from
-// exchange.getPrincipal(), which is still empty at that point of the chain, so it never
-// asked Redis and let every deleted user through.
+// Real chain from SecurityConfig, fake Redis: catches the getPrincipal() bug
 class BlockedUserSecurityChainTest {
 
 	private static final String SECRET = "test-secret-at-least-32-bytes-long-for-hs256!";
@@ -53,7 +46,6 @@ class BlockedUserSecurityChainTest {
 		when(redis.hasKey(anyString()))
 				.thenAnswer(call -> Mono.just(REDIS_KEYS.contains(call.getArgument(0, String.class))));
 
-		// A small Spring context with only the security beans (no routes, no Config Server)
 		context = new AnnotationConfigApplicationContext();
 		context.getBeanFactory().setConversionService(new DefaultConversionService());
 		context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
@@ -63,7 +55,6 @@ class BlockedUserSecurityChainTest {
 		context.register(JsonAuthenticationEntryPoint.class, SecurityConfig.class);
 		context.refresh();
 
-		// Every request that gets through security reaches this "service" and gets 200
 		client = WebTestClient.bindToWebHandler(exchange -> {
 			exchange.getResponse().setStatusCode(HttpStatus.OK);
 			return exchange.getResponse().setComplete();
@@ -88,7 +79,7 @@ class BlockedUserSecurityChainTest {
 	}
 
 	@Test
-	void existingUser_placesAnOrder() { // user 3 is not on the list
+	void existingUser_placesAnOrder() {
 		client.post().uri("/orders").header("Authorization", "Bearer " + tokenFor(3L, "carol"))
 				.exchange().expectStatus().isOk();
 	}
@@ -98,7 +89,6 @@ class BlockedUserSecurityChainTest {
 		client.get().uri("/products").exchange().expectStatus().isOk();
 	}
 
-	// A token like the one User Service issues: sub = username, userId, roles, 30 minutes
 	private static String tokenFor(Long userId, String username) {
 		JWTClaimsSet claims = new JWTClaimsSet.Builder().subject(username).claim("userId", userId)
 				.claim("roles", List.of("ROLE_USER"))

@@ -13,8 +13,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-// On the 1st of every month at 00:00 UTC, delete SENT events from before the current month.
-// PENDING events are never deleted.
 @Component
 @RequiredArgsConstructor
 @Slf4j

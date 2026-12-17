@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 @Configuration
 @RequiredArgsConstructor
 @EnableWebSecurity
-// Second layer behind the URL rules: @PreAuthorize on the controllers
 @EnableMethodSecurity
 public class SecurityConfig {
 
@@ -31,9 +30,7 @@ public class SecurityConfig {
 		.exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint)
 				.accessDeniedHandler(accessDeniedHandler))
 		.authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
-				// OpenAPI spec, read by the Swagger UI in the gateway (GET only, it is just the endpoint list)
 				.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
-				// Reading products is public: Order's Feign client calls GET /products/{id}
 				.requestMatchers(HttpMethod.GET, "/products", "/products/**").permitAll()
 				.requestMatchers("/products", "/products/**").hasRole("ADMIN")
 				.anyRequest().authenticated())

@@ -11,8 +11,6 @@ import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 
-// Scheduled jobs run on only one instance at a time: the lock is a row in the
-// shedlock table (created by Flyway, V1__initial_schema.sql).
 @Configuration
 @EnableScheduling
 @EnableSchedulerLock(defaultLockAtMostFor = "PT1M")

@@ -12,10 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.json.JsonMapper;
 
-// Sends synchronously (waits up to 10 s for Kafka) and throws if the send fails. It is
-// called from a Kafka listener, so the exception stops the offset commit and the
-// OrderEvent is redelivered until the InventoryEvent is sent. No outbox is needed here:
-// Product reacts to a Kafka message and answers on the same Kafka.
+// Synchronous: called from a listener, so a failed send stops the offset commit (no outbox needed)
 @Component
 @RequiredArgsConstructor
 @Slf4j

@@ -20,7 +20,6 @@ public class InventoryEventConsumer {
 
 	@KafkaListener(topics = "${kafka.topic.inventory-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; KafkaErrorConfig sends it to the DLT without retries
 		InventoryEvent event = jsonMapper.readValue(message, InventoryEvent.class);
 		if (event.orderId() == null || event.userId() == null) {
 			log.warn("Skipping InventoryEvent with missing ids: {}", message);
@@ -30,7 +29,7 @@ public class InventoryEventConsumer {
 		String userId = String.valueOf(event.userId());
 
 		if ("RESERVED".equals(event.status())) {
-			// A late RESERVED for an order that is already cancelled must not ask the user to pay
+			// A late RESERVED for a cancelled order must not ask the user to pay
 			if (notificationService.hasNotification(orderId, "ORDER_CANCELLED")) {
 				log.info("Order {} already cancelled, skipping payment reminder", orderId);
 				return;

@@ -1,167 +1,89 @@
-# E-Cart: an e-commerce backend built as microservices
+# E-Cart: e-commerce microservices with Spring Boot
 
 [![CI](https://github.com/Subash2401/spring-boot-ecommerce-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/Subash2401/spring-boot-ecommerce-microservices/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-A small online shop built as **eight Spring Boot services** with a plain-JavaScript frontend:
-browse products, add to a cart, place an order, pay within 15 minutes, and get an in-app
-notification for every step. Behind that simple flow are the parts real systems need:
-an event-driven **saga** over Kafka, the **outbox pattern**, **idempotent consumers**,
-**stock holds** that cannot oversell, **refresh-token rotation**, **rate limiting**, a
-**circuit breaker**, **Flyway** migrations, **Testcontainers** tests, **CI**, and a
-production setup that runs on **AWS (x86) or Oracle Cloud (ARM64)**.
+A small online shop built as eight Spring Boot services with a plain-JavaScript frontend.
+Orders run as a Kafka saga with an outbox, idempotent consumers and stock holds that cannot
+oversell.
 
-**Live demo:** http://3.106.163.38 (plain HTTP, test data; please don't reuse a real password)
+**Live demo:** http://3.106.163.38 (plain HTTP, test data; don't reuse a real password)
 
-## What you can do
+## Features
 
-- **Shop:** sign up with a name, a **username** and a password (no email address), log in,
-  browse products, fill a cart, place an order, pay within 15 minutes (mock payment), cancel,
-  and follow every step on the Notifications page.
-- **Forgot your password?** Sign-up shows a one-time **recovery code** (download it as .txt).
-  The code resets the password and is replaced by a new one each time.
-- **Admin** (the first admin comes from `.env`; admins do not shop):
-  - **Admin: products**: add, edit and delete products
-  - **Admin: orders**: every order with its username, status and payment status (view only)
-  - **Admin: users**: list users and delete an account (the user's token stops working at
-    once; their orders and payments stay as history)
-
-> Screenshots: to be added
-> `docs/screenshots/products.png`, `cart.png`, `pay.png`, `orders.png`,
-> `notifications.png`, `admin-products.png`, `admin-orders.png`, `admin-users.png`, `swagger.png`
+- Sign up with a username (no email), log in, reset a forgotten password with a one-time
+  recovery code.
+- Browse products, cart, place an order, pay within 15 minutes (mock gateway, declines 20%),
+  cancel, in-app notifications.
+- Admin pages: products (CRUD), orders (view only), users (delete). Admins do not shop.
 
 ## Architecture
 
 ```
-                 Browser (frontend/: HTML, CSS, vanilla JS, Bootstrap 5)
-                                    │
-                 nginx (production: frontend + API on one origin, plain HTTP)
-                                    │
-              API Gateway :8080  (JWT check, per-IP rate limit in Redis, routing)
-        ┌──────────┬────────────┬───────────┬─────────────┬──────────────┐
-      User      Product       Order       Payment      Notification
-      MySQL     MongoDB       MySQL      PostgreSQL      MongoDB
-        └──────────┴──── Kafka (order / inventory / payment events) ┘
+Browser ─ nginx (prod) ─ API Gateway :8080 (JWT, rate limit, routing; Redis)
+                           │
+   User :8082     Product :8081   Order :8083   Payment :8084   Notification :8085
+   MySQL          MongoDB         MySQL         PostgreSQL      MongoDB
+                  └────────── Kafka: order / inventory / payment events ──────────┘
 
-      Config Server (settings from a private Git repo)   Eureka (service discovery)
+   Config Server :8888 (settings from Git)   Eureka :8761 (discovery)
 ```
 
-| Service | Port | Database | Does |
-|---|---|---|---|
-| `Config_Server` | 8888 | | Serves every service's settings from a Git repo |
-| `Eureka_Server` | 8761 | | Service registry: services find each other by name |
-| `Api_Gateway` | 8080 | Redis | Single entry point: JWT check, rate limits, routing, Swagger UI |
-| `User_Service` | 8082 | MySQL | Sign-up and login with a username (JWT), refresh tokens, lockout, recovery codes, first admin |
-| `Product_Service` | 8081 | MongoDB | Catalogue (admin CRUD), stock holds for orders |
-| `Order_Service` | 8083 | MySQL | Orders, saga state machine, timeouts |
-| `Payment_Service` | 8084 | PostgreSQL | Payments: claim, charge (mock gateway), expiry, recovery, refunds |
-| `Notification_Service` | 8085 | MongoDB | One in-app notification per order step |
+Order saga: Order `PENDING` → Product holds stock → Payment opens a payment → user pays →
+Order `CONFIRMED`. Every failure (out of stock, declined, expired, cancelled) releases the stock.
 
-**The order saga** (choreography over Kafka): Order saves `PENDING` → Product holds the stock →
-`RESERVED` → Payment opens a 15-minute payment → the user pays → `SUCCESS` → Order
-`CONFIRMED`, Product marks the stock sold, Notification tells the user. Every failure path
-(out of stock, payment declined, payment window expired, cancel, service crash) ends in a
-consistent state, with the stock given back. Step by step in
-[docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+## Stack
 
-## Tech stack
+Java 21, Spring Boot 4.1, Spring Cloud 2025.1 (Gateway, Config, Eureka, OpenFeign), Spring
+Security + JWT, Kafka 4.3 (KRaft), MySQL 8.4, PostgreSQL 17, MongoDB 8, Redis 7, Flyway,
+Resilience4j, ShedLock, springdoc-openapi, JUnit 6, Mockito, Testcontainers, Docker Compose,
+GitHub Actions, nginx, vanilla JS + Bootstrap 5.
 
-| Area | Used |
-|---|---|
-| Language, framework | Java 21, Spring Boot 4.1, Spring Cloud 2025.1 (Gateway, Config, Eureka, OpenFeign) |
-| Data | MySQL 8.4, PostgreSQL 17, MongoDB 8, Redis 7, Flyway, Hibernate 7 |
-| Messaging | Apache Kafka 4.3 (KRaft), Spring Kafka, dead-letter topics |
-| Security | Spring Security, JWT (jjwt), OAuth2 resource server in the gateway, BCrypt, HttpOnly refresh-token cookie |
-| Reliability | Outbox pattern, ShedLock, Resilience4j (retry + circuit breaker), idempotent consumers |
-| Frontend | HTML, CSS, vanilla JavaScript (ES modules), Bootstrap 5.3 (pinned with SRI), strict CSP |
-| API docs | springdoc-openapi 3 (Swagger UI in the gateway, with JWT "Authorize") |
-| Tests | JUnit 6, Mockito, AssertJ, Testcontainers 2 (123 tests) |
-| Delivery | Docker (multi-stage builds, Maven cache), Docker Compose, GitHub Actions, nginx |
+## Run locally
 
-`BOOT3-VS-BOOT4.md` lists every place where Spring Boot 4 differs from Boot 3 in this project.
-
-## Run it locally
-
-**You need:** Docker Desktop (4 GB of memory for Docker is enough, but start-up is slow),
-JDK 21, and VS Code with the Live Server extension (for the frontend).
-
-1. Get the code and create your `.env`:
-
-   ```bash
-   git clone https://github.com/Subash2401/spring-boot-ecommerce-microservices.git
-   cd spring-boot-ecommerce-microservices
-   cp .env.example .env
-   ```
-
-   Fill in every value: your own random database passwords and `JWT_SECRET`, Config Server
-   and Eureka logins (Eureka password: letters and digits only), and the first admin's
-   `ADMIN_USERNAME` / `ADMIN_PASSWORD`. For the services'
-   settings, point Config Server at the example files in this repository
-   ([config-repo-example/](config-repo-example/README.md)):
-
-   ```properties
-   CONFIG_GIT_URI=https://github.com/Subash2401/spring-boot-ecommerce-microservices.git
-   CONFIG_GIT_SEARCH_PATHS=config-repo-example
-   ```
-
-2. Start everything:
-
-   ```bash
-   docker compose up -d --build
-   docker compose ps          # wait until every container is "healthy" (a few minutes)
-   ```
-
-3. Open the `frontend/` folder in VS Code and click **Go Live**, then use
-   **http://localhost:5501** (exactly this address: the gateway allows only this origin).
-4. Useful pages:
-   - Swagger UI (all five APIs): http://localhost:8080/swagger-ui.html
-   - Eureka dashboard: http://localhost:8761
-
-Run the tests of one service (Docker must be running, for Testcontainers):
+Needs Docker Desktop (4 GB is enough), JDK 21 and VS Code with Live Server.
 
 ```bash
-cd Order_Service
-./mvnw verify
+git clone https://github.com/Subash2401/spring-boot-ecommerce-microservices.git
+cd spring-boot-ecommerce-microservices
+cp .env.example .env      # fill in every value
+docker compose up -d --build
+docker compose ps         # wait until all are healthy
 ```
+
+To use the example settings in this repo, set in `.env`:
+`CONFIG_GIT_URI=https://github.com/Subash2401/spring-boot-ecommerce-microservices.git` and
+`CONFIG_GIT_SEARCH_PATHS=config-repo-example`.
+
+Open `frontend/` in VS Code, click **Go Live** and use **http://localhost:5501** (the only
+origin the gateway allows). Swagger UI: http://localhost:8080/swagger-ui.html.
+
+Tests (Docker must run for the database tests): `cd Order_Service && ./mvnw verify`
 
 ## Deploy
 
-`compose.prod.yaml` runs the same stack on one server: only nginx is public (port 80, plain
-HTTP at the server's IP, no domain), Swagger off. Step-by-step guide for AWS and Oracle Cloud,
-with a server checklist, backups and the minimum RAM: [docs/DEPLOY.md](docs/DEPLOY.md).
+One server (Ubuntu 24.04, x86 or ARM): 4 GB RAM + 4 GB swap minimum, 8 GB recommended.
+Open only ports 22 and 80. Then:
 
-## Project layout
-
-```
-Config_Server/  Eureka_Server/  Api_Gateway/               infrastructure services
-User_Service/  Product_Service/  Order_Service/
-Payment_Service/  Notification_Service/                    business services
-frontend/                                                  the web shop (no build step)
-nginx/  compose.prod.yaml                                  production
-compose.yaml  mysql-init/  postgres-init/  mongo-init/     local Docker stack
-config-repo-example/                                       the services' settings (served by Config Server)
-docs/                                                      how it works, deployment, dead-letter topics
-.github/workflows/ci.yml                                   CI: build and test every service
+```bash
+curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker ubuntu   # log in again
+git clone https://github.com/Subash2401/spring-boot-ecommerce-microservices.git ecommerce
+cd ecommerce && cp .env.example .env && chmod 600 .env   # new random passwords and JWT_SECRET
+docker compose -f compose.prod.yaml up -d --build
 ```
 
-## Trade-offs (on purpose)
+Only nginx is public (port 80, plain HTTP). Update: `git pull && docker compose -f
+compose.prod.yaml up -d --build`. Start with empty databases: `down`, then
+`docker volume rm` the `ecommerce-prod_*-data` volumes, then `up -d --build`.
 
-- **Mock payment gateway.** It declines 20% of payments at random, to exercise the failure
-  paths. A real provider (with webhooks) would replace `MockPaymentGateway`.
-- **Choreography, not orchestration.** Each service reacts to events; simple to add to, but
-  the whole flow is only visible in the docs, not in one class.
-- **Eventual consistency.** Kafka topics are not ordered against each other, so a user can
-  briefly see both "placed" and "cancelled" when a cancel races a payment; the final state
-  is always consistent.
-- **One server, one Kafka broker** in production: simple and cheap, but a single point of
-  failure. No monitoring or alerting yet; the ERROR log lines are the signal.
-- **Plain HTTP in production.** A demo with test data, reached by IP address: no domain, no
-  certificate, so nothing is encrypted on the way. The sign-up page asks users not to reuse
-  a real password.
-- **No email.** Accounts have a username, not an email address. A forgotten password is
-  reset with the one-time **recovery code** shown at sign-up (only its BCrypt hash is
-  stored); whoever loses both password and code loses the account.
-- **Plain JavaScript frontend** without a framework or build step: easy to read and to
-  serve, more code for state and rendering than a framework would need.
-- **Unit tests for logic, a few integration tests for the database**, no full end-to-end
-  test suite; the end-to-end flows are checked by hand on the running stack.
+Dead-letter messages: `docker compose logs | grep "Sending message to"` shows the topic,
+partition and offset; nothing reads the `*-dlt` topics automatically.
+
+## Trade-offs
+
+- Mock payment gateway; one server and one Kafka broker; no monitoring.
+- Plain HTTP in production (demo with test data).
+- Kafka topics are not ordered against each other, so a cancel racing a payment can briefly
+  show both messages; the final state is consistent.
+- Deleted users are blocked at the gateway through Redis; if Redis is down, requests are let
+  through and deleting a user is refused.

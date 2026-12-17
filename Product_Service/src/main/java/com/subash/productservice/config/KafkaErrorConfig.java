@@ -19,8 +19,7 @@ public class KafkaErrorConfig {
 	@Bean
 	public DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<?, ?> kafkaTemplate) {
 		DeadLetterPublishingRecoverer deadLetterPublisher = new DeadLetterPublishingRecoverer(kafkaTemplate);
-		// Log one clear ERROR line before a message is parked in <topic>-dlt, so it is never
-		// moved there silently. docs/DEAD-LETTER-TOPICS.md shows how to replay it.
+		// Never park a message in the DLT silently
 		ConsumerRecordRecoverer recoverer = (record, exception) -> {
 			Throwable cause = NestedExceptionUtils.getMostSpecificCause(exception);
 			log.error("Sending message to {}-dlt: partition={} offset={} key={} cause={}: {}", record.topic(),
@@ -29,7 +28,6 @@ public class KafkaErrorConfig {
 			deadLetterPublisher.accept(record, exception);
 		};
 		DefaultErrorHandler errorHandler = new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3));
-		// Unreadable JSON will never parse, so send it straight to the DLT instead of retrying
 		errorHandler.addNotRetryableExceptions(JacksonException.class);
 		return errorHandler;
 	}

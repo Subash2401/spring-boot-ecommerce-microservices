@@ -18,9 +18,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import com.subash.paymentservice.model.Payment;
 import com.subash.paymentservice.model.PaymentStatus;
 
-// Integration test against a real PostgreSQL 17 that Testcontainers starts in Docker
-// (Docker must be running). The database starts EMPTY: Flyway runs V1__initial_schema.sql
-// and ddl-auto=validate makes Hibernate check every entity against those tables.
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @Testcontainers
 class PaymentRepositoryIntegrationTest {
@@ -44,8 +41,6 @@ class PaymentRepositoryIntegrationTest {
 		assertThat(shedlockTables).isEqualTo(1);
 	}
 
-	// One payment per order, enforced by the database. createPendingPayment relies on this
-	// when two RESERVED events for the same order arrive at the same moment.
 	@Test
 	void aSecondPaymentForTheSameOrder_isRejectedByTheDatabase() {
 		paymentRepository.saveAndFlush(newPayment(42L));
@@ -58,7 +53,7 @@ class PaymentRepositoryIntegrationTest {
 	void newPayment_startsAtVersion0_andGetsItsTimestamps() {
 		Payment saved = paymentRepository.saveAndFlush(newPayment(43L));
 
-		assertThat(saved.getVersion()).isZero(); // @Version, used for the claim step in pay()
+		assertThat(saved.getVersion()).isZero();
 		assertThat(saved.getCreatedAt()).isNotNull();
 		assertThat(saved.isOrderCancelled()).isFalse();
 	}

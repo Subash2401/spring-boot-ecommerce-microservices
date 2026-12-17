@@ -1,9 +1,3 @@
-// Admin: create, edit and delete products.
-// The page is only SHOWN to admins; the backend checks the ADMIN role on every write anyway
-// (a normal user calling these endpoints gets 403).
-//   create: POST /products        { name, description, price, quantity }
-//   edit:   PUT /products/{id}    (same body; 409 if the product changed in the meantime)
-//   delete: DELETE /products/{id}
 
 import { api } from '../api.js';
 import { isAdmin } from '../auth.js';
@@ -29,7 +23,7 @@ const fields = {
 
 const PER_PAGE = 10;
 let page = 0;
-let editingId = null; // null = the form creates a new product
+let editingId = null;
 
 async function loadProducts() {
 	showLoading(list, 'Loading products...');
@@ -75,7 +69,6 @@ function productTable(products) {
 	]);
 }
 
-// Fills the form with a product; "Save" then sends PUT instead of POST.
 function startEdit(product) {
 	editingId = product.id;
 	fields.name.value = product.name;
@@ -96,7 +89,6 @@ function resetForm() {
 	cancelEditButton.classList.add('d-none');
 }
 
-// Checks the form the same way the backend does. Returns the request body or an error text.
 function readForm() {
 	const name = fields.name.value.trim();
 	const description = fields.description.value.trim();
@@ -137,7 +129,6 @@ form.addEventListener('submit', async (event) => {
 			resetForm();
 			loadProducts();
 		} catch (apiError) {
-			// 400 field errors, 403 not admin, 404 deleted meanwhile, 409 changed meanwhile
 			showError(message, apiError, 'Could not save the product.');
 		}
 	});
@@ -168,7 +159,6 @@ async function deleteProduct(product) {
 	}
 }
 
-// Start
 if (await requireLogin()) {
 	renderNavbar('admin-products.html');
 	if (isAdmin()) {

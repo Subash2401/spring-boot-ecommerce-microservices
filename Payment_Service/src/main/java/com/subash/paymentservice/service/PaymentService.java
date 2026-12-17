@@ -34,8 +34,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class PaymentService {
 
-	// The largest page size of the other services (their dto/Paging), so one page of the
-	// admin orders page always fits
+	// The largest page size of the other services
 	private static final int MAX_IDS = 50;
 
 	private final PaymentRepository paymentRepository;
@@ -43,13 +42,10 @@ public class PaymentService {
 	private final TransactionTemplate transactionTemplate;
 	private final PaymentGateway paymentGateway;
 
-	// Payment owns this deadline: pay() refuses after it, and PaymentExpiryJob expires the payment
 	@Value("${payment.window-minutes:15}")
 	private long paymentWindowMinutes;
 
-	// No @Transactional here: save runs in its own transaction, so a duplicate order_id
-	// can be caught. Inside an outer transaction it would be marked rollback-only and
-	// fail later with UnexpectedRollbackException.
+	// No @Transactional: a duplicate order_id must be catchable, not rollback-only
 	public void createPendingPayment(InventoryEvent event) {
 		if (paymentRepository.findByOrderId(event.orderId()).isPresent()) {
 			log.info("Payment for order {} already exists, skipping", event.orderId());
@@ -60,19 +56,13 @@ public class PaymentService {
 		try {
 			paymentRepository.save(payment);
 		} catch (DataIntegrityViolationException e) {
-			// Another event saved a payment for this order at the same moment
 			log.info("Payment for order {} already exists, skipping", event.orderId());
 			return;
 		}
 		log.info("Pending payment created for orderId: {}", event.orderId());
 	}
 
-	// Three short steps instead of one transaction around the gateway call:
-	// 1. claim: PENDING -> PROCESSING. @Version lets only one request win, so a double
-	//    click can never charge twice; the loser gets 409.
-	// 2. charge the gateway, with no database transaction open.
-	// 3. record SUCCESS/FAILED and write the PaymentEvent to the outbox.
-	// If the service dies between 2 and 3, PaymentRecoveryJob finishes step 3.
+	// Claim (@Version, so a double click never charges twice), charge outside a transaction, then record; PaymentRecoveryJob finishes a crash
 	public PaymentResponse pay(Long orderId, Long userId) {
 		Payment claimed;
 		try {
@@ -86,7 +76,6 @@ public class PaymentService {
 		try {
 			return mapToResponse(completePayment(claimed.getId(), success));
 		} catch (OptimisticLockingFailureException e) {
-			// PaymentRecoveryJob resolved it at the same moment; return what it saved
 			return mapToResponse(paymentRepository.findById(claimed.getId()).orElseThrow());
 		}
 	}
@@ -106,7 +95,6 @@ public class PaymentService {
 		return paymentRepository.saveAndFlush(payment);
 	}
 
-	// Step 3, also called by PaymentRecoveryJob. Only a PROCESSING payment is changed.
 	public Payment completePayment(Long paymentId, boolean success) {
 		return transactionTemplate.execute(status -> {
 			Payment payment = paymentRepository.findById(paymentId).orElseThrow();
@@ -115,7 +103,6 @@ public class PaymentService {
 				return payment;
 			}
 			if (success && payment.isOrderCancelled()) {
-				// The order was cancelled while the gateway was charging: refund at once (mock refund)
 				payment.setStatus(PaymentStatus.REFUNDED);
 				log.warn("Payment for cancelled order {} succeeded; refunded", payment.getOrderId());
 			} else {
@@ -129,8 +116,6 @@ public class PaymentService {
 		});
 	}
 
-	// Payment owns the payment deadline. Called by PaymentExpiryJob for a PENDING payment
-	// older than the window. Order cancels the order when the EXPIRED event arrives.
 	public void expirePayment(Long paymentId) {
 		transactionTemplate.executeWithoutResult(status -> {
 			Payment payment = paymentRepository.findById(paymentId).orElseThrow();
@@ -144,18 +129,16 @@ public class PaymentService {
 		});
 	}
 
-	// Saved to the outbox in the caller's transaction (PaymentEventOutboxWriter), sent by OutboxPublisher
 	private void publish(Payment payment) {
 		eventPublisher.publishEvent(new PaymentEvent(payment.getOrderId(), payment.getUserId(), payment.getAmount(),
 				payment.getStatus().name(), payment.getTransactionId()));
 	}
 
-	// No @Transactional, for the same reason as createPendingPayment
+	// No @Transactional, same reason as createPendingPayment
 	public void handleCancellation(OrderEvent event) {
 		Optional<Payment> existing = paymentRepository.findByOrderId(event.orderId());
 
-		// Cancelled before any payment existed: save a CANCELLED payment, so a late RESERVED
-		// event finds it and createPendingPayment skips this order
+		// Save a CANCELLED payment, so a late RESERVED event skips this order
 		if (existing.isEmpty()) {
 			Payment payment = Payment.builder().orderId(event.orderId()).userId(event.userId())
 					.amount(event.totalAmount()).status(PaymentStatus.CANCELLED).build();
@@ -164,7 +147,6 @@ public class PaymentService {
 				log.info("Order {} cancelled before payment was created, saved CANCELLED payment", event.orderId());
 				return;
 			} catch (DataIntegrityViolationException e) {
-				// A RESERVED event saved a payment at the same moment: re-read it and cancel it below
 				log.info("Payment for order {} already exists, re-reading it", event.orderId());
 				existing = paymentRepository.findByOrderId(event.orderId());
 				if (existing.isEmpty()) {
@@ -182,14 +164,11 @@ public class PaymentService {
 				log.info("Pending payment cancelled for orderId: {}", event.orderId());
 			}
 			case PROCESSING -> {
-				// The gateway is charging right now; completePayment refunds it if it succeeds
 				payment.setOrderCancelled(true);
 				log.info("Order {} cancelled while its payment is processing", event.orderId());
 			}
 			case SUCCESS -> {
-				// Safety net: an already-paid order was cancelled, so refund it (mock refund).
-				// Users get 409 when they cancel a CONFIRMED order, so this happens only when the
-				// cancel came before Order learned about the payment.
+				// Only when the cancel came before Order learned about the payment
 				payment.setStatus(PaymentStatus.REFUNDED);
 				log.warn("Order {} was cancelled after payment succeeded; refunded", event.orderId());
 				publish(payment);
@@ -199,22 +178,18 @@ public class PaymentService {
 				return;
 			}
 			}
-			// @Version: if pay() changed the payment at the same moment, this fails and Kafka retries
+			// @Version: a concurrent pay() makes this fail and Kafka retries
 			paymentRepository.save(payment);
 		});
 	}
 
-	// Someone else's payment gives the same 404 as a missing one, so its existence
-	// is not revealed
+	// Same 404 as a missing payment, so its existence is not revealed
 	public PaymentResponse getPaymentByOrderId(Long orderId, Long userId, boolean isAdmin) {
 		Payment payment = paymentRepository.findByOrderId(orderId).filter(p -> isAdmin || p.getUserId().equals(userId))
 				.orElseThrow(() -> new PaymentNotFoundException("Payment not found for order: " + orderId));
 		return mapToResponse(payment);
 	}
 
-	// Admin orders page: the payment status of each given order. An order without a payment
-	// (stock not confirmed yet, or rejected) is simply not in the answer.
-	// At most 50 ids, the largest page the admin orders page can show.
 	public List<PaymentStatusResponse> getStatusesForOrders(List<Long> orderIds) {
 		if (orderIds.size() > MAX_IDS) {
 			throw new BadRequestException("At most " + MAX_IDS + " order ids");

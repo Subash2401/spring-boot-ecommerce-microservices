@@ -39,12 +39,11 @@ public class Payment {
 	@Column(unique = true)
 	private Long orderId;
 	private Long userId;
-	// Same size as the money columns in Order: up to 99,999,999.99
 	@Column(precision = 10, scale = 2)
 	private BigDecimal amount;
 	
 	@Enumerated(EnumType.STRING)
-	// Plain VARCHAR, so Hibernate does not add a CHECK constraint that blocks new statuses
+	// VARCHAR, so Hibernate adds no CHECK constraint that blocks new statuses
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	@Column(length = 20)
 	private PaymentStatus status;
@@ -53,14 +52,12 @@ public class Payment {
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 
-	// Optimistic lock: two requests that change the same payment at once cannot both win.
-	// Hibernate sets it to 0 when the payment is first saved.
+	// Optimistic lock: of two concurrent changes only one wins
 	@Version
 	@Column(nullable = false)
 	private Long version;
 
-	// Set when the order's CANCELLED event arrives while the payment is PROCESSING, so a
-	// charge that succeeds afterwards is refunded at once
+	// Cancelled while PROCESSING: a later successful charge is refunded
 	@Builder.Default
 	@Column(nullable = false)
 	private boolean orderCancelled = false;

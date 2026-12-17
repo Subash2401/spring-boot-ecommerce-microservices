@@ -40,7 +40,6 @@ public class SecurityConfig {
 						auth -> auth.requestMatchers("/users/register", "/users/login", "/users/refresh", "/users/logout",
 								"/users/reset-password", "/error", "/actuator/health")
 								.permitAll()
-								// OpenAPI spec, read by the Swagger UI in the gateway (GET only, it is just the endpoint list)
 								.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
 								.anyRequest().authenticated())
 				.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

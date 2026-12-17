@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 @Configuration
 @RequiredArgsConstructor
 @EnableWebSecurity
-// Second layer behind the URL rules: @PreAuthorize on the controllers
 @EnableMethodSecurity
 public class SecurityConfig {
 
@@ -31,7 +30,6 @@ public class SecurityConfig {
 		.exceptionHandling(ex -> ex.authenticationEntryPoint(authenticationEntryPoint)
 				.accessDeniedHandler(accessDeniedHandler))
 		.authorizeHttpRequests(auth -> auth.requestMatchers("/actuator/health", "/actuator/info", "/error").permitAll()
-				// OpenAPI spec, read by the Swagger UI in the gateway (GET only, it is just the endpoint list)
 				.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**").permitAll()
 				.anyRequest().authenticated())
 		.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

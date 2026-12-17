@@ -39,7 +39,6 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			Long userId = jwtUtil.extractUserId(claims);
 
 			if (userId != null) {
-				// Principal is the userId, so controllers can use @AuthenticationPrincipal Long userId
 				UsernamePasswordAuthenticationToken authToken =
 						new UsernamePasswordAuthenticationToken(userId, null, jwtUtil.extractAuthorities(claims));
 				SecurityContextHolder.getContext().setAuthentication(authToken);

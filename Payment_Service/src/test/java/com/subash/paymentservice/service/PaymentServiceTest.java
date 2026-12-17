@@ -39,8 +39,6 @@ import com.subash.paymentservice.model.Payment;
 import com.subash.paymentservice.model.PaymentStatus;
 import com.subash.paymentservice.repository.PaymentRepository;
 
-// Unit tests for the payment "claim, charge, complete" steps. No Spring, no database:
-// Mockito fakes the repository, the payment gateway and the event publisher.
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceTest {
 
@@ -60,15 +58,10 @@ class PaymentServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		// A real TransactionTemplate on a fake transaction manager: the code inside
-		// execute(...) runs normally, there is just no real database transaction around it.
 		TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
 		paymentService = new PaymentService(paymentRepository, eventPublisher, transactionTemplate, paymentGateway);
-		// The @Value field that Spring would fill from payment.window-minutes
 		ReflectionTestUtils.setField(paymentService, "paymentWindowMinutes", 15L);
 	}
-
-	// ---- pay: claim -> charge -> complete -----------------------------------------------
 
 	@Test
 	void pay_pendingPayment_isChargedOnce_andSucceeds() {
@@ -83,12 +76,11 @@ class PaymentServiceTest {
 		assertThat(response.getStatus()).isEqualTo("SUCCESS");
 		assertThat(response.getTransactionId()).isNotBlank();
 		verify(paymentGateway, times(1)).charge(ORDER_ID, payment.getAmount());
-		// the SUCCESS event goes to the outbox, then to Order (CONFIRMED) and Notification
 		assertThat(publishedEvent().status()).isEqualTo("SUCCESS");
 	}
 
 	@Test
-	void pay_whenAlreadyProcessing_isRefused_andNeverChargedTwice() { // a double click -> 409
+	void pay_whenAlreadyProcessing_isRefused_andNeverChargedTwice() {
 		Payment payment = payment(PaymentStatus.PROCESSING, LocalDateTime.now());
 		when(paymentRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
 
@@ -98,8 +90,7 @@ class PaymentServiceTest {
 
 	@Test
 	void pay_twoRequestsAtOnce_theLoserIsRefused() {
-		// Both requests read PENDING; the @Version check lets only the first save win.
-		// The second save fails with an optimistic locking error -> 409, no charge.
+		// Both read PENDING; @Version lets only the first save win
 		Payment payment = payment(PaymentStatus.PENDING, LocalDateTime.now());
 		when(paymentRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
 		when(paymentRepository.saveAndFlush(payment))
@@ -121,7 +112,7 @@ class PaymentServiceTest {
 	}
 
 	@Test
-	void pay_someoneElsesPayment_looksLikeAMissingPayment() { // 404
+	void pay_someoneElsesPayment_looksLikeAMissingPayment() {
 		Payment payment = payment(PaymentStatus.PENDING, LocalDateTime.now());
 		payment.setUserId(99L);
 		when(paymentRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
@@ -130,12 +121,10 @@ class PaymentServiceTest {
 		verifyNoInteractions(paymentGateway);
 	}
 
-	// ---- completePayment (also used by PaymentRecoveryJob) ------------------------------
-
 	@Test
 	void completePayment_chargedButOrderCancelledMeanwhile_isRefunded() {
 		Payment payment = payment(PaymentStatus.PROCESSING, LocalDateTime.now());
-		payment.setOrderCancelled(true); // the CANCELLED event arrived while the gateway was charging
+		payment.setOrderCancelled(true);
 		when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
 
 		Payment result = paymentService.completePayment(payment.getId(), true);
@@ -145,7 +134,7 @@ class PaymentServiceTest {
 	}
 
 	@Test
-	void completePayment_alreadyResolved_isLeftAlone() { // e.g. the recovery job got there first
+	void completePayment_alreadyResolved_isLeftAlone() {
 		Payment payment = payment(PaymentStatus.SUCCESS, LocalDateTime.now());
 		when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
 
@@ -156,10 +145,8 @@ class PaymentServiceTest {
 		verifyNoInteractions(eventPublisher);
 	}
 
-	// ---- handleCancellation (order cancelled, from Kafka) -------------------------------
-
 	@Test
-	void handleCancellation_ofAnAlreadyPaidOrder_refundsThePayment() { // the safety net
+	void handleCancellation_ofAnAlreadyPaidOrder_refundsThePayment() {
 		Payment payment = payment(PaymentStatus.SUCCESS, LocalDateTime.now());
 		when(paymentRepository.findByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
 		when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
@@ -171,10 +158,6 @@ class PaymentServiceTest {
 		assertThat(publishedEvent().status()).isEqualTo("REFUNDED");
 	}
 
-	// ---- helpers -------------------------------------------------------------------------
-
-	// ---- admin orders page -----------------------------------------------------------------
-
 	@Test
 	void getStatusesForOrders_givesOneRowPerExistingPayment() {
 		when(paymentRepository.findByOrderIdIn(List.of(ORDER_ID, 999L)))
@@ -182,12 +165,11 @@ class PaymentServiceTest {
 
 		List<PaymentStatusResponse> statuses = paymentService.getStatusesForOrders(List.of(ORDER_ID, 999L));
 
-		// Order 999 has no payment, so it is simply not in the answer
 		assertThat(statuses).containsExactly(new PaymentStatusResponse(ORDER_ID, "SUCCESS"));
 	}
 
 	@Test
-	void getStatusesForOrders_moreThan50Ids_isRefused() { // 400
+	void getStatusesForOrders_moreThan50Ids_isRefused() {
 		List<Long> ids = LongStream.rangeClosed(1, 51).boxed().toList();
 
 		assertThatThrownBy(() -> paymentService.getStatusesForOrders(ids)).isInstanceOf(BadRequestException.class);
@@ -201,7 +183,6 @@ class PaymentServiceTest {
 		return payment;
 	}
 
-	// The PaymentEvent that PaymentService handed to the event publisher (-> outbox)
 	private PaymentEvent publishedEvent() {
 		ArgumentCaptor<PaymentEvent> captor = ArgumentCaptor.forClass(PaymentEvent.class);
 		verify(eventPublisher).publishEvent(captor.capture());

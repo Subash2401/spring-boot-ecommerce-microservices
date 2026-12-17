@@ -26,19 +26,10 @@ import com.subash.orderservice.model.OutboxStatus;
 
 import jakarta.persistence.EntityManager;
 
-// Integration test against a real MySQL 8.4 that Testcontainers starts in Docker for this
-// test class and throws away afterwards (Docker must be running).
-//
-// @DataJpaTest starts only the database part of the app (JPA, repositories, Flyway), not
-// Kafka, Config Server or the web layer. The database starts EMPTY, so Flyway really runs
-// V1__initial_schema.sql, and ddl-auto=validate makes Hibernate check every entity
-// against those tables: if V1 and the entities ever disagree, the test fails at startup.
-// Each test runs in a transaction that is rolled back at the end.
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @Testcontainers
 class OrderRepositoryIntegrationTest {
 
-	// @ServiceConnection: Spring Boot points the DataSource at this container (URL, user, password)
 	@Container
 	@ServiceConnection
 	static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
@@ -55,7 +46,7 @@ class OrderRepositoryIntegrationTest {
 		Integer v1 = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM flyway_schema_history WHERE version = '1' AND success = 1", Integer.class);
 		assertThat(v1).isEqualTo(1);
-		// shedlock is not an entity, so Hibernate's validate does not check it: check it here
+		// shedlock is no entity, so validate does not check it
 		Integer shedlockTables = jdbcTemplate.queryForObject(
 				"SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'shedlock'", Integer.class);
 		assertThat(shedlockTables).isEqualTo(1);
@@ -65,7 +56,7 @@ class OrderRepositoryIntegrationTest {
 	void findByUserId_returnsOnlyThatUsersOrders_newestFirst() {
 		Order first = orderRepository.save(newOrder(1L));
 		Order second = orderRepository.save(newOrder(1L));
-		orderRepository.save(newOrder(2L)); // another user's order
+		orderRepository.save(newOrder(2L));
 
 		Page<Order> page = orderRepository.findByUserId(1L,
 				PageRequest.of(0, 10, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))));
@@ -73,8 +64,6 @@ class OrderRepositoryIntegrationTest {
 		assertThat(page.getContent()).extracting(Order::getId).containsExactly(second.getId(), first.getId());
 	}
 
-	// The 5-minute safety net: a PENDING order counts as stuck only once its event has
-	// really reached Kafka (outbox row SENT) before the cutoff, not while it waits in the outbox.
 	@Test
 	void findStuck_findsPendingOrdersWhoseEventWasSentBeforeTheCutoff() {
 		LocalDateTime now = LocalDateTime.now();
@@ -89,7 +78,7 @@ class OrderRepositoryIntegrationTest {
 	}
 
 	private static Order newOrder(Long userId) {
-		Order order = new Order(); // @PrePersist sets status PENDING and createdAt
+		Order order = new Order();
 		order.setUserId(userId);
 		order.setTotalAmount(new BigDecimal("10.00"));
 		order.setItems(new ArrayList<>());

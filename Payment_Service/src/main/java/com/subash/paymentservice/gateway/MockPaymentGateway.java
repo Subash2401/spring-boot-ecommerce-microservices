@@ -7,9 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
 
-// Simulated gateway: 80% of charges succeed. It remembers each result by orderId, like a
-// real gateway's "look up by idempotency key". Simplification: the results live in memory,
-// so after a restart findResult() knows nothing and a stuck payment is resolved as FAILED.
+// In memory: after a restart a stuck payment resolves as FAILED
 @Component
 public class MockPaymentGateway implements PaymentGateway {
 

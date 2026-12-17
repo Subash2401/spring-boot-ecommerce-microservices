@@ -19,11 +19,7 @@ import com.subash.productservice.model.StockHold;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-// Stock for an order is tracked as a hold {orderId, quantity} inside each product document.
-// Taking stock = "quantity -= q and add the hold", giving it back = "quantity += q and remove
-// the hold". Each is ONE atomic update on ONE document, with a condition that makes it run
-// at most once per order. So every step can be retried after a crash or a redelivered Kafka
-// message without taking or returning stock twice, and no Mongo transactions are needed.
+// Each step is one conditional atomic update per document, so retries never move stock twice
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -31,7 +27,6 @@ public class InventoryService {
 
 	private final MongoTemplate mongoTemplate;
 
-	// The decision record for an order: the existing one, or a new RESERVING one
 	public Reservation startOrResume(Long orderId, List<OrderEventItem> items) {
 		Reservation existing = findReservation(orderId);
 		if (existing != null) {
@@ -44,8 +39,7 @@ public class InventoryService {
 		}
 	}
 
-	// Holds stock for every item. If one item is short, the holds already taken for this
-	// order are given back and the result is false. Safe to call again for the same order.
+	// If one item is short, holds already taken are given back
 	public boolean reserve(Long orderId, List<OrderEventItem> items) {
 		for (OrderEventItem item : items) {
 			if (!holdStock(orderId, item)) {
@@ -66,7 +60,7 @@ public class InventoryService {
 		if (mongoTemplate.updateFirst(enoughStockAndNoHoldYet, takeStock, Product.class).getModifiedCount() == 1) {
 			return true;
 		}
-		// Not changed: either this order already holds the stock (a retry), or there is not enough
+		// Not changed: a retry, or not enough stock
 		return mongoTemplate.exists(
 				Query.query(Criteria.where("id").is(item.getProductId()).and("holds.orderId").is(orderId)),
 				Product.class);
@@ -77,8 +71,6 @@ public class InventoryService {
 				new Update().set("status", status), Reservation.class);
 	}
 
-	// Payment succeeded: the held stock is now sold. The holds stay (marked paid) so a refund
-	// can still give the stock back; HoldCleanupJob removes them after 7 days.
 	public void confirmForOrder(Long orderId) {
 		mongoTemplate.updateMulti(Query.query(Criteria.where("holds.orderId").is(orderId)),
 				new Update().set("holds.$[hold].paid", true).filterArray(Criteria.where("hold.orderId").is(orderId)),
@@ -87,7 +79,6 @@ public class InventoryService {
 				new Update().set("status", "CONFIRMED"), Reservation.class);
 	}
 
-	// Order cancelled, payment failed or refunded: give the stock back exactly once
 	public void releaseForOrder(Long orderId) {
 		int released = releaseHolds(orderId);
 		markReservation(orderId, "RELEASED");
@@ -98,8 +89,7 @@ public class InventoryService {
 		}
 	}
 
-	// For each product holding stock for this order: remove the hold and add its quantity back.
-	// The "hold still there" condition makes a second call a no-op.
+	// The "hold still there" condition makes a second call a no-op
 	private int releaseHolds(Long orderId) {
 		int released = 0;
 		List<Product> products = mongoTemplate.find(Query.query(Criteria.where("holds.orderId").is(orderId)),

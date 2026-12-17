@@ -1,5 +1,3 @@
-// Product list (home page). Public: works without logging in.
-// GET /products?page=N&size=6 (PAGE_SIZE in config.js) returns { content: [...], page: { number, totalPages, ... } }
 
 import { api } from '../api.js';
 import { PAGE_SIZE } from '../config.js';
@@ -15,7 +13,7 @@ const grid = document.getElementById('products');
 const pager = document.getElementById('pager');
 const message = document.getElementById('message');
 
-// The page number lives in the URL (?page=2), so reload and the back button keep it.
+// The page number lives in the URL, so reload and Back keep it
 function currentPage() {
 	const page = Number(new URLSearchParams(location.search).get('page'));
 	return Number.isInteger(page) && page >= 0 ? page : 0;
@@ -41,8 +39,6 @@ async function loadProducts(page) {
 	}
 }
 
-// One Bootstrap card: name, description, price, stock and an "Add to cart" button
-// (no button for an admin: admins do not shop).
 function productCard(product) {
 	const inStock = product.quantity > 0;
 	const button = isAdmin() ? null : el('button', {
@@ -79,7 +75,6 @@ function productCard(product) {
 	]);
 }
 
-// Start: find out if the user is logged in (for the navbar), then load the first page.
 await restoreSession().catch(() => false);
 renderNavbar('index.html');
 loadProducts(currentPage());

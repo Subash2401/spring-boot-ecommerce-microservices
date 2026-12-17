@@ -1,9 +1,3 @@
-// Admin: every order (view only, no cancel), newest first, 10 per page.
-// Three requests per page:
-//   GET /orders/all?page=..&size=10          the orders
-//   GET /users/names?ids=7,8,...            id -> username; a missing id = "deleted user"
-//   GET /payments/status?orderIds=1,2,...   payment status per order; none yet = "—"
-// The page is only SHOWN to admins; all three endpoints check the ADMIN role anyway.
 
 import { api } from '../api.js';
 import { isAdmin } from '../auth.js';
@@ -27,10 +21,8 @@ async function loadOrders() {
 		if (data.content.length === 0) {
 			showEmpty(list, 'No orders yet.');
 		} else {
-			// Each user id and order id only once (new Set removes duplicates)
 			const userIds = [...new Set(data.content.map((order) => order.userId))];
 			const orderIds = data.content.map((order) => order.id);
-			// Both lookups at the same time
 			const [names, payments] = await Promise.all([
 				api('/users/names?ids=' + userIds.join(',')),
 				api('/payments/status?orderIds=' + orderIds.join(',')),
@@ -51,8 +43,7 @@ async function loadOrders() {
 	}
 }
 
-// names: { "7": "alice", ... } (JSON keys are strings); paymentStatus: { 12: "SUCCESS", ... }
-// Every value is set with textContent (through el), so nothing from the API can run as code.
+// JSON keys are strings
 function orderTable(orders, names, paymentStatus) {
 	const rows = orders.map((order) => {
 		const username = names[order.userId];
@@ -88,20 +79,17 @@ function orderTable(orders, names, paymentStatus) {
 	]);
 }
 
-// statusBadge() knows the payment statuses too (Paid, Failed, Expired, Refunded ...), but its
-// PENDING label is the ORDER's "Checking stock"; a PENDING payment means "not paid yet".
+// statusBadge's PENDING means the ORDER's "Checking stock"
 function paymentBadge(status) {
 	return status === 'PENDING'
 		? el('span', { class: 'badge bg-warning text-dark', text: 'Not paid yet' })
 		: statusBadge(status);
 }
 
-// reasonText() speaks to the shopper ("Cancelled by you"); here the admin is reading
 function cancelReason(reason) {
 	return reason === 'USER_CANCELLED' ? 'Cancelled by the user' : reasonText(reason);
 }
 
-// Start
 if (await requireLogin()) {
 	renderNavbar('admin-orders.html');
 	if (isAdmin()) {

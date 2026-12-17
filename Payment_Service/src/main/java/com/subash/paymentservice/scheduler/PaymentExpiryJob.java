@@ -14,10 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-// Payment Service owns the payment deadline. A PENDING payment older than the window
-// becomes EXPIRED and an EXPIRED event goes out through the outbox; Order then cancels
-// the order (PAYMENT_TIMEOUT). Because the same service both accepts payments and expires
-// them, a payment can never be charged after it expired (the @Version claim decides).
+// The @Version claim makes sure an expired payment can never be charged
 @Component
 @RequiredArgsConstructor
 @Slf4j

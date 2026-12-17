@@ -40,7 +40,6 @@ public class ProductController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(saved);
 	}
 	
-	// Public. ?page=0&size=20 (size at most 50); by name, then id (stable across pages)
 	@GetMapping
 	public PagedModel<Product> getAllProduct(@PageableDefault(size = 20) Pageable pageable){
 		return new PagedModel<>(productRepository.findAll(Paging.of(pageable, Sort.by("name", "id"))));
@@ -55,8 +54,7 @@ public class ProductController {
 	@PreAuthorize("hasRole('ADMIN')")
 	@PutMapping("/{id}")
 	public ResponseEntity<Product> updateProduct(@PathVariable String id, @Valid @RequestBody ProductRequest request){
-		// Copy only the editable fields onto the stored product, so its id and @Version are kept.
-		// If stock changed since it was loaded, save throws OptimisticLockingFailureException (409).
+		// Copy onto the stored product so @Version is kept: a stock change meanwhile gives 409
 		Product existing = productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
 		copyFields(request, existing);
 		Product saved = productRepository.save(existing);

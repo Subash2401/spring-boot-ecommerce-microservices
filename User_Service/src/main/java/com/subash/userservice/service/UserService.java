@@ -58,8 +58,6 @@ public class UserService {
 	private static final int MAX_FAILED_LOGINS = 5;
 	private static final long LOCK_MINUTES = 15;
 
-	// Creates the account and its recovery code. The code is returned this one time only;
-	// the database keeps just its BCrypt hash.
 	public RegisterResponse registerUser(RegisterRequest request) {
 		String username = UsernameRules.normalize(request.getUsername());
 		if (userRepository.existsByUsername(username)) {
@@ -67,7 +65,7 @@ public class UserService {
 		}
 
 		User user = User.builder()
-				.name(request.getName()) // stored as typed (validation already refused bad spaces)
+				.name(request.getName())
 				.username(username)
 				.password(passwordEncoder.encode(request.getPassword()))
 				.roles(Set.of(Role.USER))
@@ -75,8 +73,7 @@ public class UserService {
 		String recoveryCode = recoveryCodeService.newCode();
 		user.setRecoveryCodeHash(recoveryCodeService.hash(recoveryCode));
 		try {
-			// saveAndFlush: the INSERT runs now, so the unique index on username catches
-			// two sign-ups with the same username at the same moment (the check above cannot)
+			// saveAndFlush: the unique index catches two sign-ups at the same moment
 			User saved = userRepository.saveAndFlush(user);
 			return new RegisterResponse(saved.getId(), saved.getName(), saved.getUsername(), saved.getRoles(),
 					recoveryCode);
@@ -85,15 +82,11 @@ public class UserService {
 		}
 	}
 
-	// Every failure gives the same BadCredentialsException ("Invalid username or password", 401):
-	// unknown username, wrong password and locked account. So the answer never reveals whether
-	// a username exists. Spring Security already checks a dummy password for unknown usernames,
-	// so that case takes about as long as a wrong password.
+	// Same 401 for every failure, so it never reveals whether a username exists
 	public AuthResult loginUser(LoginRequest request) {
 		User user = userRepository.findByUsername(UsernameRules.normalize(request.getUsername())).orElse(null);
 
-		// A locked account is refused without looking at the result of the password check.
-		// The check still runs, so a locked account answers as slowly as any other.
+		// Checked anyway, so a locked account answers as slowly as any other
 		if (user != null && user.isLocked()) {
 			passwordEncoder.matches(request.getPassword(), user.getPassword());
 			throw new BadCredentialsException("Account locked");
@@ -110,7 +103,6 @@ public class UserService {
 			throw e;
 		}
 
-		// Successful login clears the failed-attempt count and any expired lock
 		if (user != null && (user.getFailedLoginAttempts() > 0 || user.getLockedUntil() != null)) {
 			userRepository.updateLoginFailures(user.getId(), 0, null);
 		}
@@ -119,9 +111,7 @@ public class UserService {
 		return tokensFor(userDetails, refreshTokenService.createForLogin(userDetails.getId()));
 	}
 
-	// New access token + new refresh token (the presented one is used up). The user is loaded
-	// again, so changed roles or a lock take effect at the next refresh (within 30 minutes).
-	// 423 here reveals nothing: only someone holding a valid refresh token gets this far.
+	// Loaded again, so changed roles or a lock apply at the next refresh
 	public AuthResult refresh(String refreshToken) {
 		RefreshTokenService.IssuedToken next = refreshTokenService.rotate(refreshToken);
 		User user = userRepository.findById(next.userId()).orElseThrow(InvalidRefreshTokenException::new);
@@ -142,9 +132,6 @@ public class UserService {
 		return new AuthResult(body, refreshToken.value(), refreshSeconds);
 	}
 
-	// After MAX_FAILED_LOGINS wrong passwords in a row the account is locked for LOCK_MINUTES.
-	// The counter restarts at 0, so after the lock ends the user gets MAX_FAILED_LOGINS new tries.
-	// Only the two counter columns are written (see UserRepository.updateLoginFailures).
 	private void recordFailedLogin(User user) {
 		int attempts = user.getFailedLoginAttempts() + 1;
 		if (attempts >= MAX_FAILED_LOGINS) {
@@ -172,13 +159,10 @@ public class UserService {
 		return mapToResponse(user);
 	}
 
-	// Oldest account first, by id (stable across pages)
 	public Page<UserResponse> getAllUsers(Pageable pageable) {
 		return userRepository.findAll(Paging.of(pageable, Sort.by("id"))).map(this::mapToResponse);
 	}
 
-	// Admin orders page: id -> username for up to one page of orders (at most 50 ids, the
-	// largest page size). Unknown ids (deleted users) are simply not in the map.
 	public Map<Long, String> getUsernames(List<Long> ids) {
 		if (ids.size() > Paging.MAX_PAGE_SIZE) {
 			throw new BadRequestException("At most " + Paging.MAX_PAGE_SIZE + " user ids");
@@ -190,18 +174,12 @@ public class UserService {
 		return names;
 	}
 
-	// Admin: delete a user account. Their orders and payments stay as history (other services
-	// keep only the user id; the admin orders page shows "deleted user").
-	// 1. Put the user on the block list FIRST: if Redis is down this throws (503) and nothing is
-	//    deleted, so a deleted user can never keep a working access token.
-	// 2. Delete their refresh tokens: no new access token can be made.
-	// 3. Delete the user (Hibernate deletes the user_roles rows first).
-	// The user's current access token now gets 401 at the gateway and at User Service.
+	// Redis block first: if Redis is down nothing is deleted, so no deleted user keeps a working token
 	@Transactional
 	public void deleteUser(Long id) {
 		User user = userRepository.findById(id).orElseThrow(() -> new UsernameNotFoundException("User not found"));
 		if (user.getRoles().contains(Role.ADMIN)) {
-			throw new AdminDeletionException(); // also covers "an admin deletes itself"
+			throw new AdminDeletionException(); // also covers deleting oneself
 		}
 		userBlockList.block(id);
 		refreshTokenService.deleteAllForUser(id);

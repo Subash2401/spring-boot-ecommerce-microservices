@@ -17,12 +17,7 @@ import com.subash.userservice.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-// Creates the first admin at startup from ADMIN_USERNAME / ADMIN_PASSWORD (in .env), so a
-// fresh install never needs a manual database edit. It only ever creates a NEW user, and only
-// while no admin exists: it never changes roles on an existing user, and does nothing once an
-// admin exists. Leave the variables empty to switch it off.
-// The admin gets no recovery code (it would have to be printed in the log); the admin's
-// password is in .env.
+// Creates the first admin only while no admin exists; the admin gets no recovery code
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -39,9 +34,7 @@ public class AdminBootstrap implements ApplicationRunner {
 
 	@Override
 	public void run(ApplicationArguments args) {
-		// Whitespace in .env is a mistake (often a stray space at the end of the line), and the
-		// value is never trimmed. Stop the service so the mistake is seen at once; the message
-		// never contains the values themselves.
+		// Fail fast: whitespace in .env is a mistake and is never trimmed
 		if (hasWhitespace(adminUsername) || hasWhitespace(adminPassword)) {
 			throw new IllegalStateException(
 					"ADMIN_USERNAME and ADMIN_PASSWORD must not contain spaces; fix them in .env and restart");
@@ -67,12 +60,11 @@ public class AdminBootstrap implements ApplicationRunner {
 			return;
 		}
 		User admin = User.builder().name("Administrator").username(username)
-				.password(passwordEncoder.encode(adminPassword)).roles(Set.of(Role.ADMIN)).build(); // only ADMIN: an admin does not shop
+				.password(passwordEncoder.encode(adminPassword)).roles(Set.of(Role.ADMIN)).build(); // admins do not shop
 		User saved = userRepository.save(admin);
 		log.info("Created the first admin user (id {})", saved.getId());
 	}
 
-	// The same rule as sign-up (WhitespaceChecks.NO_WHITESPACE): any whitespace character
 	private static boolean hasWhitespace(String value) {
 		return !value.matches(WhitespaceChecks.NO_WHITESPACE);
 	}

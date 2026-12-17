@@ -22,7 +22,6 @@ public class PaymentResponse {
 	private String status;
 	private String transactionId;
 	private LocalDateTime createdAt;
-	// Deadline to pay: createdAt + payment.window-minutes. An Instant, so the JSON has a "Z" (UTC)
-	// and the browser can count down correctly in any time zone
+	// Instant, so the JSON has a Z and the browser counts down in any zone
 	private Instant expiresAt;
 }

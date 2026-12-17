@@ -1,8 +1,3 @@
-// Pay page: pay.html?orderId=N
-//
-// The order goes PENDING (stock being checked) -> AWAITING_PAYMENT (payment created) -> paid.
-// This page waits for AWAITING_PAYMENT, shows a countdown to the payment's expiresAt (the
-// backend's 15-minute window) and lets the user pay after a "non-refundable" confirmation.
 
 import { api, ApiError } from '../api.js';
 import { requireLogin, leaveShopIfAdmin } from '../session.js';
@@ -18,7 +13,6 @@ const orderId = Number(new URLSearchParams(location.search).get('orderId'));
 const POLL_MS = 3000;
 let countdownTimer = null;
 
-// Loads the order (and its payment when there is one) and shows the right view.
 async function load() {
 	clearInterval(countdownTimer);
 	let order;
@@ -39,7 +33,7 @@ async function load() {
 		return;
 	}
 
-	// AWAITING_PAYMENT: the payment is created a moment after the stock is reserved
+	// The payment is created a moment after the stock is reserved
 	let payment;
 	try {
 		payment = await api('/payments/order/' + orderId);
@@ -64,7 +58,6 @@ function showLoadError(error, fallback) {
 	showError(message, error, fallback);
 }
 
-// Order number, total and items (used by every view)
 function orderSummary(order) {
 	return el('div', { class: 'card shadow-sm mb-4' }, [
 		el('div', { class: 'card-body' }, [
@@ -86,7 +79,6 @@ function showWaiting(order, text) {
 	content.append(spinner);
 }
 
-// Order is cancelled, confirmed, or the payment is no longer PENDING
 function showFinal(order, payment) {
 	content.replaceChildren(orderSummary(order));
 	if (order.status === 'CANCELLED') {
@@ -121,7 +113,7 @@ function showPayForm(order, payment) {
 			]),
 		]));
 
-	// Count down every second. At 0 the button is disabled; the backend expires the payment.
+	// At 0 the button is disabled; the backend expires the payment
 	const tick = () => {
 		const secondsLeft = Math.max(0, Math.floor((deadline - Date.now()) / 1000));
 		const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
@@ -158,14 +150,13 @@ async function pay(payment, button) {
 			}
 			content.replaceChildren(el('a', { class: 'btn btn-primary', href: 'orders.html', text: 'Go to my orders' }));
 		} catch (error) {
-			// 409: already paid, being processed, or the window expired
 			showError(message, error, 'The payment failed.');
 			setTimeout(load, POLL_MS);
 		}
 	});
 }
 
-// Start (an admin is sent to the admin pages: admins do not shop)
+// Start (admins are sent to the admin pages)
 if (await requireLogin() && !leaveShopIfAdmin()) {
 	renderNavbar('pay.html');
 	if (!Number.isInteger(orderId) || orderId <= 0) {

@@ -18,7 +18,6 @@ import com.subash.notificationservice.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-// Every endpoint needs a logged-in user (second layer behind the URL rules); ownership is checked in the service
 @PreAuthorize("isAuthenticated()")
 @RequestMapping("/notifications")
 @RequiredArgsConstructor
@@ -27,7 +26,6 @@ public class NotificationController {
 	private final NotificationService service;
 
 	@GetMapping("/me")
-	// ?page=0&size=20 (size at most 50); newest first
 	public ResponseEntity<PagedModel<Notification>> getAll(@AuthenticationPrincipal Long userId,
 			@PageableDefault(size = 20) Pageable pageable){
 		return ResponseEntity.ok(new PagedModel<>(service.getByUser(userId, pageable)));
@@ -39,7 +37,6 @@ public class NotificationController {
 		return ResponseEntity.ok(new PagedModel<>(service.getUnread(userId, pageable)));
 	}
 
-	// Marks every unread notification of the logged-in user as read
 	@PutMapping("/me/read-all")
 	public ResponseEntity<Void> markAllRead(@AuthenticationPrincipal Long userId) {
 		service.markAllRead(userId);

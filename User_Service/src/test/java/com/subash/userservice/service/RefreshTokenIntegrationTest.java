@@ -16,10 +16,6 @@ import org.testcontainers.mysql.MySQLContainer;
 import com.subash.userservice.exception.InvalidRefreshTokenException;
 import com.subash.userservice.service.RefreshTokenService.IssuedToken;
 
-// Refresh-token rotation against a real MySQL 8.4 that Testcontainers starts in Docker
-// (Docker must be running). The database starts EMPTY: Flyway runs V1__initial_schema.sql
-// and ddl-auto=validate checks every entity (User, RefreshToken) against it.
-// @Import adds RefreshTokenService to the database-only @DataJpaTest context.
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @Import(RefreshTokenService.class)
 @Testcontainers
@@ -54,8 +50,6 @@ class RefreshTokenIntegrationTest {
 
 	@Test
 	void reusingAnOldToken_alsoKillsTheNewestToken() {
-		// The attacker replays the old token after the user has already refreshed:
-		// the whole family is revoked, so the user's newest token stops working as well.
 		IssuedToken login = refreshTokenService.createForLogin(7L);
 		IssuedToken newest = refreshTokenService.rotate(login.value());
 

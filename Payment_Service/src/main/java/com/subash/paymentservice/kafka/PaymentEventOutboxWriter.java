@@ -12,8 +12,7 @@ import com.subash.paymentservice.repository.OutboxEventRepository;
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.json.JsonMapper;
 
-// Runs just before the payment's transaction commits, so the payment change and its
-// outbox row are saved together or not at all.
+// BEFORE_COMMIT: the payment change and its outbox row commit together
 @Component
 @RequiredArgsConstructor
 public class PaymentEventOutboxWriter {

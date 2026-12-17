@@ -21,11 +21,6 @@ import com.subash.productservice.kafka.OrderEventItem;
 import com.subash.productservice.model.Product;
 import com.subash.productservice.model.Reservation;
 
-// Stock holds against a real MongoDB 8.0 that Testcontainers starts in Docker (Docker must
-// be running). Holds are atomic MongoDB updates ("take stock only if there is enough and this
-// order holds none yet"), so only a real database can show that they work.
-//
-// @DataMongoTest starts only the MongoDB part of the app; @Import adds InventoryService.
 @DataMongoTest
 @Import(InventoryService.class)
 @Testcontainers
@@ -59,27 +54,26 @@ class InventoryServiceIntegrationTest {
 	}
 
 	@Test
-	void reserve_sameOrderTwice_takesTheStockOnlyOnce() { // Kafka can deliver the same event again
+	void reserve_sameOrderTwice_takesTheStockOnlyOnce() {
 		inventoryService.reserve(1L, List.of(item("phone", 2)));
 		boolean second = inventoryService.reserve(1L, List.of(item("phone", 2)));
 
-		assertThat(second).isTrue(); // still "reserved" ...
-		assertThat(find("phone").getQuantity()).isEqualTo(3); // ... but 5 - 2, not 5 - 4
+		assertThat(second).isTrue();
+		assertThat(find("phone").getQuantity()).isEqualTo(3); // 5 - 2, not 5 - 4
 	}
 
 	@Test
 	void reserve_notEnoughOfOneItem_givesBackTheOtherHoldsToo() {
-		// the phone can be held, the cable cannot (only 1 in stock)
 		boolean reserved = inventoryService.reserve(1L, List.of(item("phone", 2), item("cable", 3)));
 
 		assertThat(reserved).isFalse();
-		assertThat(find("phone").getQuantity()).isEqualTo(5); // the phone hold was given back
+		assertThat(find("phone").getQuantity()).isEqualTo(5);
 		assertThat(find("phone").getHolds()).isEmpty();
 		assertThat(find("cable").getQuantity()).isEqualTo(1);
 	}
 
 	@Test
-	void releaseForOrder_givesTheStockBackExactlyOnce() { // FAILED, EXPIRED and CANCELLED can all arrive
+	void releaseForOrder_givesTheStockBackExactlyOnce() {
 		inventoryService.startOrResume(1L, List.of(item("phone", 2)));
 		inventoryService.reserve(1L, List.of(item("phone", 2)));
 

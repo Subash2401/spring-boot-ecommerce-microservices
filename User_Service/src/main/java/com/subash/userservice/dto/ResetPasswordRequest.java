@@ -9,12 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// Body of POST /users/reset-password ("forgot password").
-// No format check on username or code: a wrong one must get the same
-// "Invalid username or recovery code" as a missing user. Whitespace in the username is
-// refused (no account can have it); the recovery code may contain spaces and dashes, they are
-// ignored when it is checked (RecoveryCodeService.normalize).
-// Whitespace checks first, the other checks only when they pass (see WhitespaceChecks).
+// No format check: a wrong username or code must get the same 401
 @GroupSequence({ WhitespaceChecks.class, ResetPasswordRequest.class })
 @Getter
 @Setter

@@ -37,7 +37,6 @@ public class NotificationService {
 			return;
 		}
 
-		// Shown in the app only (the notifications page and the unread badge)
 		Notification notification = Notification.builder().userId(userId).orderId(orderId).type(type).message(message)
 				.createdAt(LocalDateTime.now()).read(false).build();
 		try {
@@ -52,9 +51,7 @@ public class NotificationService {
 		return repo.existsByOrderIdAndType(orderId, type);
 	}
 
-	// userId is stored as a String (String.valueOf of the Long in the Kafka event),
-	// so the Long from the token is converted the same way before comparing
-	// Newest first; id breaks ties so the order is stable across pages
+	// userId is stored as a String, as in the Kafka event
 	public Page<Notification> getByUser(Long userId, Pageable pageable) {
 		return repo.findByUserId(String.valueOf(userId), Paging.of(pageable, NEWEST_FIRST));
 	}
@@ -63,17 +60,16 @@ public class NotificationService {
 		return repo.findByUserIdAndRead(String.valueOf(userId), false, Paging.of(pageable, NEWEST_FIRST));
 	}
 
-	// Marks all of this user's unread notifications as read in one update (only the "read" field)
 	public void markAllRead(Long userId) {
 		mongoTemplate.updateMulti(Query.query(Criteria.where("userId").is(String.valueOf(userId)).and("read").is(false)),
 				new Update().set("read", true), Notification.class);
 	}
 
-	// Someone else's notification gives the same 404 as a missing one
+	// Same 404 as a missing notification
 	public void markRead(String id, Long userId) {
 		repo.findById(id).filter(n -> String.valueOf(userId).equals(n.getUserId()))
 				.orElseThrow(() -> new NotificationNotFoundException(id));
-		// Set only "read" (one atomic update) instead of saving the whole document
+		// Set only "read" instead of saving the whole document
 		mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(id)), new Update().set("read", true),
 				Notification.class);
 	}

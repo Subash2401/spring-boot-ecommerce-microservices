@@ -53,13 +53,11 @@
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
 		</dependency>
-		<!-- OpenAPI (Swagger) docs: the Swagger UI for all services, reactive version (no webmvc in the gateway) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webflux-ui</artifactId>
 			<version>${springdoc.version}</version>
 		</dependency>
-		<!-- Tests: JUnit, Mockito, AssertJ, MockServerWebExchange -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>

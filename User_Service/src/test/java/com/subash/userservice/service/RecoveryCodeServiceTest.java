@@ -26,8 +26,6 @@ import com.subash.userservice.entity.User;
 import com.subash.userservice.exception.InvalidRecoveryCodeException;
 import com.subash.userservice.repository.UserRepository;
 
-// Unit tests for recovery codes and password reset. No Spring, no database: Mockito fakes the
-// repository, the password encoder and the refresh tokens.
 @ExtendWith(MockitoExtension.class)
 class RecoveryCodeServiceTest {
 
@@ -50,7 +48,7 @@ class RecoveryCodeServiceTest {
 		String first = recoveryCodeService.newCode();
 		String second = recoveryCodeService.newCode();
 
-		assertThat(first).matches(CODE_PATTERN); // no I, O, 0 or 1
+		assertThat(first).matches(CODE_PATTERN);
 		assertThat(first).isNotEqualTo(second);
 	}
 
@@ -113,7 +111,7 @@ class RecoveryCodeServiceTest {
 
 		assertThatThrownBy(() -> recoveryCodeService.resetPassword(request("alice", CODE)))
 				.isInstanceOf(InvalidRecoveryCodeException.class);
-		verify(passwordEncoder).matches(CODE_WITHOUT_DASHES, "old-code-hash"); // same work, same timing
+		verify(passwordEncoder).matches(CODE_WITHOUT_DASHES, "old-code-hash");
 		verify(userRepository, never()).resetPassword(anyLong(), anyString(), anyString(), anyString());
 	}
 
@@ -124,12 +122,12 @@ class RecoveryCodeServiceTest {
 
 		assertThatThrownBy(() -> recoveryCodeService.resetPassword(request("nobody", CODE)))
 				.isInstanceOf(InvalidRecoveryCodeException.class);
-		verify(passwordEncoder).matches(CODE_WITHOUT_DASHES, "dummy-hash"); // costs the same as a real check
+		verify(passwordEncoder).matches(CODE_WITHOUT_DASHES, "dummy-hash");
 		verify(userRepository, never()).updateRecoveryFailures(anyLong(), anyInt(), any());
 	}
 
 	@Test
-	void codeAlreadyUsedByAnotherResetAtTheSameMoment_isRefused() { // one-time use
+	void codeAlreadyUsedByAnotherResetAtTheSameMoment_isRefused() {
 		when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user()));
 		when(passwordEncoder.matches(CODE_WITHOUT_DASHES, "old-code-hash")).thenReturn(true);
 		when(passwordEncoder.encode(anyString())).thenReturn("some-hash");

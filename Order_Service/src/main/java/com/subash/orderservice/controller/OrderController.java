@@ -24,7 +24,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-// Every endpoint needs a logged-in user (second layer behind the URL rules); ownership is checked in the service
 @PreAuthorize("isAuthenticated()")
 @RequestMapping("/orders")
 @RequiredArgsConstructor
@@ -32,7 +31,6 @@ public class OrderController {
 
 	private final OrderService orderService;
 
-	// Only shoppers (ROLE_USER) place orders; an admin gets 403
 	@PreAuthorize("hasRole('USER')")
 	@PostMapping
 	public ResponseEntity<OrderResponse> placeOrder(
@@ -40,14 +38,12 @@ public class OrderController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(orderService.placeOrder(request, userId));
 	}
 
-	// ?page=0&size=20 (size at most 50); newest first
 	@GetMapping("/me")
 	public ResponseEntity<PagedModel<OrderResponse>> getMyOrders(@AuthenticationPrincipal Long userId,
 			@PageableDefault(size = 20) Pageable pageable){
 		return ResponseEntity.ok(new PagedModel<>(orderService.getOrdersByUser(userId, pageable)));
 	}
 
-	// Admin: every order, ?page=0&size=20 (size at most 50), newest first. View only.
 	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/all")
 	public ResponseEntity<PagedModel<OrderResponse>> getAllOrders(@PageableDefault(size = 20) Pageable pageable){
@@ -60,7 +56,7 @@ public class OrderController {
 		return ResponseEntity.ok(orderService.getOrderById(id, userId, isAdmin(authentication)));
 	}
 
-	// Owner only, also for admins (see OrderService.cancelOrder)
+	// Owner only, also for admins
 	@PutMapping("/{id}/cancel")
 	public ResponseEntity<OrderResponse> cancelOrder(@PathVariable Long id, @AuthenticationPrincipal Long userId){
 		return ResponseEntity.ok(orderService.cancelOrder(id, userId));

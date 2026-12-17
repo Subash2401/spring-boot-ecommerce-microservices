@@ -41,17 +41,14 @@ import lombok.extern.slf4j.Slf4j;
 public class OrderService {
 
 	private final OrderRepository orderRepository;
-	// Product Service with retry + circuit breaker; throws ProductNotFoundException (400) or
-	// ProductServiceUnavailableException (503)
 	private final ResilientProductClient productClient;
 	private final ApplicationEventPublisher eventPublisher;
 
-	// Same limit as @Max on OrderItemRequest.quantity, applied after duplicates are merged
+	// Applied after duplicates are merged
 	private static final int MAX_QUANTITY_PER_PRODUCT = 100;
 
 	@Transactional
 	public OrderResponse placeOrder(CreateOrderRequest request, Long userId) {
-		// Same product listed twice -> one line with the summed quantity, so Product is called once per product
 		Map<String, Integer> quantities = new LinkedHashMap<>();
 		for (OrderItemRequest itemRequest : request.getItems()) {
 			quantities.merge(itemRequest.getProductId(), itemRequest.getQuantity(), Integer::sum);
@@ -92,31 +89,25 @@ public class OrderService {
 		return mapToResponse(saved);
 	}
 
-	// Read-only transaction: mapToResponse reads the lazy items list, which needs an open session
-	// now that spring.jpa.open-in-view is false
+	// mapToResponse reads the lazy items; open-in-view is off
 	@Transactional(readOnly = true)
 	public OrderResponse getOrderById(Long id, Long userId, boolean isAdmin) {
 		Order order = findOrderForUser(id, userId, isAdmin);
 		return mapToResponse(order);
 	}
 
-	// Newest first; id breaks ties so the order is stable across pages
 	@Transactional(readOnly = true)
 	public Page<OrderResponse> getOrdersByUser(Long userId, Pageable pageable) {
 		Pageable page = Paging.of(pageable, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
 		return orderRepository.findByUserId(userId, page).map(this::mapToResponse);
 	}
 
-	// Admin orders page: every order, newest first (by id, which grows with time and is the
-	// primary key, so no extra index is needed)
 	@Transactional(readOnly = true)
 	public Page<OrderResponse> getAllOrders(Pageable pageable) {
 		return orderRepository.findAll(Paging.of(pageable, Sort.by(Sort.Order.desc("id")))).map(this::mapToResponse);
 	}
 
-	// Only the owner may cancel. There is no admin flag on purpose: an admin can VIEW every
-	// order (getOrderById), but cancelling someone else's order gives the same 404 as for
-	// any other user.
+	// No admin flag on purpose: admins may view every order but not cancel it
 	@Transactional
 	public OrderResponse cancelOrder(Long id, Long userId) {
 		Order order = findOrderForUser(id, userId, false);
@@ -156,7 +147,6 @@ public class OrderService {
 
 		if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.AWAITING_PAYMENT) {
 			if ("SUCCESS".equals(paymentStatus) && order.getStatus() == OrderStatus.CANCELLED) {
-				// Payment refunds it: it gets this order's CANCELLED event and marks the payment REFUNDED
 				log.warn("Order {} was already cancelled when its payment succeeded; Payment will refund it", orderId);
 			} else {
 				log.info("Order {} is already {}, ignoring payment result {}", orderId, order.getStatus(), paymentStatus);
@@ -170,8 +160,6 @@ public class OrderService {
 			order.setStatus(OrderStatus.CANCELLED);
 			order.setCancellationReason(CancellationReason.PAYMENT_FAILED);
 		} else if ("EXPIRED".equals(paymentStatus)) {
-			// Payment owns the payment deadline; Order only follows it. The CANCELLED event
-			// (through the outbox) makes Product release the stock and Notification tell the user.
 			cancel(order, CancellationReason.PAYMENT_TIMEOUT);
 			log.info("Order {} cancelled: payment window expired", orderId);
 			return;
@@ -190,14 +178,11 @@ public class OrderService {
 			return;
 		}
 		cancel(order, CancellationReason.PAYMENT_TIMEOUT);
-		// flush sends the UPDATE now, so a DB error is thrown here and the log
-		// below only runs when the database accepted the change
+		// flush now, so a DB error is thrown before the log line
 		orderRepository.flush();
 		log.info("Order {} cancelled: payment timeout", orderId);
 	}
 
-	// Stock was never confirmed (no inventory result arrived), so the order is cancelled.
-	// The CANCELLED event lets Product release any stock it reserved late.
 	@Transactional
 	public void expireStuckOrder(Long orderId) {
 		Order order = orderRepository.findById(orderId).orElse(null);
@@ -205,12 +190,10 @@ public class OrderService {
 			return;
 		}
 		cancel(order, CancellationReason.RESERVATION_TIMEOUT);
-		orderRepository.flush(); // same reason as in expireUnpaidOrder
+		orderRepository.flush();
 		log.info("Order {} cancelled: reservation timeout", orderId);
 	}
 
-	// Cancels the order and publishes the CANCELLED event (sent through the outbox).
-	// Not used for OUT_OF_STOCK and PAYMENT_FAILED: the other services already know about those.
 	private Order cancel(Order order, CancellationReason reason) {
 		order.setStatus(OrderStatus.CANCELLED);
 		order.setCancellationReason(reason);
@@ -219,8 +202,7 @@ public class OrderService {
 		return saved;
 	}
 
-	// Someone else's order gives the same 404 as a missing one, so its existence is
-	// not revealed
+	// Same 404 as a missing order, so its existence is not revealed
 	private Order findOrderForUser(Long id, Long userId, boolean isAdmin) {
 		return orderRepository.findById(id).filter(order -> isAdmin || order.getUserId().equals(userId))
 				.orElseThrow(() -> new OrderNotFoundException(id));

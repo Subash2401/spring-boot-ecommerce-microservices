@@ -1,6 +1,3 @@
-// Notifications: GET /notifications/me?page=N&size=20 (newest first).
-// Unread ones are highlighted; "Mark as read" = PUT /notifications/{id}/read,
-// "Mark all as read" = PUT /notifications/me/read-all. The navbar badge is updated after both.
 
 import { api } from '../api.js';
 import { requireLogin, leaveShopIfAdmin } from '../session.js';
@@ -81,7 +78,7 @@ markAllButton.addEventListener('click', async () => {
 	});
 });
 
-// Start (an admin is sent to the admin pages: admins do not shop)
+// Start (admins are sent to the admin pages)
 if (await requireLogin() && !leaveShopIfAdmin()) {
 	renderNavbar('notifications.html');
 	loadNotifications();

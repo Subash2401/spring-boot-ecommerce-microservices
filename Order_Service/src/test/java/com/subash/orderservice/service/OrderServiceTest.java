@@ -43,9 +43,6 @@ import com.subash.orderservice.model.Order;
 import com.subash.orderservice.model.OrderStatus;
 import com.subash.orderservice.repository.OrderRepository;
 
-// Unit tests for OrderService: no Spring, no database. Mockito replaces the repository,
-// the Product Service client (ResilientProductClient, tested on its own) and the event publisher with fakes ("mocks"), so each test
-// decides what they return and then checks what OrderService did with them.
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
 
@@ -58,10 +55,8 @@ class OrderServiceTest {
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
 
-	@InjectMocks // a real OrderService, built with the three mocks above
+	@InjectMocks
 	private OrderService orderService;
-
-	// ---- placeOrder ----------------------------------------------------------------------
 
 	@Test
 	void placeOrder_mergesDuplicateLines_andUsesThePriceFromProductService() {
@@ -69,18 +64,14 @@ class OrderServiceTest {
 		when(productClient.getProduct("p2")).thenReturn(product("p2", "Cable", "50.50"));
 		whenSavedGiveIdAndPendingStatus();
 
-		// p1 is listed twice (2 + 1); the client sends no prices at all
 		OrderResponse response = orderService.placeOrder(request(line("p1", 2), line("p1", 1), line("p2", 1)), USER_ID);
 
-		// one call per product, even though p1 was listed twice
 		verify(productClient, times(1)).getProduct("p1");
-		// 3 x 100.00 + 1 x 50.50
 		assertThat(response.getTotalAmount()).isEqualByComparingTo("350.50");
 		assertThat(response.getItems()).hasSize(2);
 		assertThat(response.getItems().get(0).getQuantity()).isEqualTo(3);
 		assertThat(response.getStatus()).isEqualTo(OrderStatus.PENDING);
 
-		// the PENDING event (it goes to the outbox) carries the merged quantities
 		OrderEvent event = publishedEvent();
 		assertThat(event.status()).isEqualTo("PENDING");
 		assertThat(event.userId()).isEqualTo(USER_ID);
@@ -89,7 +80,6 @@ class OrderServiceTest {
 
 	@Test
 	void placeOrder_moreThan100OfOneProductInTotal_isRejectedBeforeAnyCall() {
-		// 60 + 50 = 110 of the same product, although each line alone is allowed
 		assertThatThrownBy(() -> orderService.placeOrder(request(line("p1", 60), line("p1", 50)), USER_ID))
 				.isInstanceOf(InvalidOrderException.class);
 
@@ -97,7 +87,7 @@ class OrderServiceTest {
 	}
 
 	@Test
-	void placeOrder_unknownProduct_stopsTheOrder() { // ProductNotFoundException -> 400
+	void placeOrder_unknownProduct_stopsTheOrder() {
 		when(productClient.getProduct("nope")).thenThrow(new ProductNotFoundException("nope"));
 
 		assertThatThrownBy(() -> orderService.placeOrder(request(line("nope", 1)), USER_ID))
@@ -106,15 +96,13 @@ class OrderServiceTest {
 	}
 
 	@Test
-	void placeOrder_productServiceUnavailable_stopsTheOrder() { // -> 503
+	void placeOrder_productServiceUnavailable_stopsTheOrder() {
 		when(productClient.getProduct("p1")).thenThrow(new ProductServiceUnavailableException());
 
 		assertThatThrownBy(() -> orderService.placeOrder(request(line("p1", 1)), USER_ID))
 				.isInstanceOf(ProductServiceUnavailableException.class);
 		verify(orderRepository, never()).save(any());
 	}
-
-	// ---- cancelOrder ---------------------------------------------------------------------
 
 	@Test
 	void cancelOrder_awaitingPayment_isCancelledByTheUser_andAnEventIsPublished() {
@@ -130,7 +118,7 @@ class OrderServiceTest {
 	}
 
 	@Test
-	void cancelOrder_confirmed_isRefused() { // 409: a paid order cannot be cancelled by the user
+	void cancelOrder_confirmed_isRefused() {
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(existingOrder(1L, USER_ID, OrderStatus.CONFIRMED)));
 
 		assertThatThrownBy(() -> orderService.cancelOrder(1L, USER_ID))
@@ -140,7 +128,7 @@ class OrderServiceTest {
 	}
 
 	@Test
-	void cancelOrder_someoneElsesOrder_looksLikeAMissingOrder() { // 404, so its existence is not revealed
+	void cancelOrder_someoneElsesOrder_looksLikeAMissingOrder() {
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(existingOrder(1L, 99L, OrderStatus.PENDING)));
 
 		assertThatThrownBy(() -> orderService.cancelOrder(1L, USER_ID))
@@ -153,15 +141,11 @@ class OrderServiceTest {
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
 		Long adminId = 1L;
 
-		// View: allowed with the admin flag
 		assertThat(orderService.getOrderById(1L, adminId, true).getStatus()).isEqualTo(OrderStatus.AWAITING_PAYMENT);
-		// Cancel: cancelOrder has no admin flag, so the admin gets the same 404 as anyone else
 		assertThatThrownBy(() -> orderService.cancelOrder(1L, adminId)).isInstanceOf(OrderNotFoundException.class);
 		verify(orderRepository, never()).save(any());
 		verifyNoInteractions(eventPublisher);
 	}
-
-	// ---- payment results (from Kafka) ----------------------------------------------------
 
 	@Test
 	void handlePaymentResult_success_confirmsTheOrder() {
@@ -184,12 +168,11 @@ class OrderServiceTest {
 
 		assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
 		assertThat(order.getCancellationReason()).isEqualTo(CancellationReason.PAYMENT_TIMEOUT);
-		// Product needs this event to give the held stock back
 		assertThat(publishedEvent().cancellationReason()).isEqualTo("PAYMENT_TIMEOUT");
 	}
 
 	@Test
-	void handlePaymentResult_duplicateMessage_isIgnored() { // Kafka delivers at least once
+	void handlePaymentResult_duplicateMessage_isIgnored() {
 		Order order = existingOrder(1L, USER_ID, OrderStatus.CONFIRMED);
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
 
@@ -200,7 +183,7 @@ class OrderServiceTest {
 	}
 
 	@Test
-	void failedPaymentOrMissingStock_cancelsWithoutAnEvent() { // the other services already know
+	void failedPaymentOrMissingStock_cancelsWithoutAnEvent() {
 		Order unpaid = existingOrder(1L, USER_ID, OrderStatus.AWAITING_PAYMENT);
 		Order noStock = existingOrder(2L, USER_ID, OrderStatus.PENDING);
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(unpaid));
@@ -213,8 +196,6 @@ class OrderServiceTest {
 		assertThat(noStock.getCancellationReason()).isEqualTo(CancellationReason.OUT_OF_STOCK);
 		verifyNoInteractions(eventPublisher);
 	}
-
-	// ---- timeouts (from the scheduled jobs) ----------------------------------------------
 
 	@Test
 	void expireUnpaidOrder_cancelsTheOrder_andPublishesCancelled() {
@@ -242,8 +223,6 @@ class OrderServiceTest {
 		verify(orderRepository).flush();
 	}
 
-	// ---- helpers -------------------------------------------------------------------------
-
 	private static CreateOrderRequest request(OrderItemRequest... lines) {
 		CreateOrderRequest request = new CreateOrderRequest();
 		request.setItems(List.of(lines));
@@ -266,8 +245,6 @@ class OrderServiceTest {
 		return product;
 	}
 
-	// ---- admin orders page -----------------------------------------------------------------
-
 	@Test
 	void getAllOrders_newestFirstById_andAtMost50PerPage() {
 		ArgumentCaptor<Pageable> asked = ArgumentCaptor.forClass(Pageable.class);
@@ -276,7 +253,7 @@ class OrderServiceTest {
 
 		Page<OrderResponse> page = orderService.getAllOrders(PageRequest.of(0, 500));
 
-		assertThat(asked.getValue().getPageSize()).isEqualTo(50); // a bigger size is capped
+		assertThat(asked.getValue().getPageSize()).isEqualTo(50);
 		assertThat(asked.getValue().getSort()).isEqualTo(Sort.by(Sort.Order.desc("id")));
 		assertThat(page.getContent()).extracting(OrderResponse::getUserId).containsExactly(8L, 7L);
 	}
@@ -291,7 +268,6 @@ class OrderServiceTest {
 		return order;
 	}
 
-	// A real save sets the id and (in @PrePersist) the PENDING status; the mock does the same
 	private void whenSavedGiveIdAndPendingStatus() {
 		when(orderRepository.save(any(Order.class))).thenAnswer(call -> {
 			Order order = call.getArgument(0);
@@ -301,7 +277,6 @@ class OrderServiceTest {
 		});
 	}
 
-	// The OrderEvent that OrderService handed to the event publisher
 	private OrderEvent publishedEvent() {
 		ArgumentCaptor<OrderEvent> captor = ArgumentCaptor.forClass(OrderEvent.class);
 		verify(eventPublisher).publishEvent(captor.capture());

@@ -1,6 +1,4 @@
-// The shopping cart, saved in localStorage so it survives page reloads and closing the browser.
-// Each line: { productId, name, price, quantity }. Prices here are only for display: the
-// backend always uses the current price when the order is placed.
+// Prices are for display only: the backend uses the current price
 
 import { MAX_CART_LINES, MAX_QUANTITY } from './config.js';
 
@@ -11,16 +9,14 @@ export function getCart() {
 		const lines = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
 		return Array.isArray(lines) ? lines : [];
 	} catch {
-		return []; // broken data: start with an empty cart
+		return [];
 	}
 }
 
-// Replaces the whole cart.
 export function saveCart(lines) {
 	localStorage.setItem(CART_KEY, JSON.stringify(lines));
 }
 
-// Adds one unit of a product. Returns an error message, or null if it worked.
 export function addToCart(product) {
 	const lines = getCart();
 	const line = lines.find((l) => l.productId === product.id);
@@ -56,7 +52,6 @@ export function clearCart() {
 	localStorage.removeItem(CART_KEY);
 }
 
-// Total number of items, for the badge in the navbar.
 export function cartCount() {
 	return getCart().reduce((sum, l) => sum + l.quantity, 0);
 }

@@ -14,7 +14,6 @@ import com.subash.userservice.entity.User;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-	// Pass a normalized (lower-case) username, see UsernameRules.normalize
 	Optional<User> findByUsername(String username);
 
 	boolean existsByUsername(String username);
@@ -22,9 +21,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	@Query("SELECT COUNT(u) > 0 FROM User u JOIN u.roles r WHERE r = :role")
 	boolean existsByRole(@Param("role") Role role);
 
-	// The failed-attempt counters are written with these small UPDATEs instead of save(user).
-	// save(user) would write EVERY column of a user loaded a moment earlier, so a wrong
-	// password typed during a password reset could put the old password back.
+	// Small UPDATEs, not save(user): save writes every column and could undo a password reset
 	@Transactional
 	@Modifying
 	@Query("UPDATE User u SET u.failedLoginAttempts = :attempts, u.lockedUntil = :lockedUntil WHERE u.id = :id")
@@ -37,10 +34,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	int updateRecoveryFailures(@Param("id") Long id, @Param("attempts") int attempts,
 			@Param("lockedUntil") LocalDateTime lockedUntil);
 
-	// Password reset in ONE statement, and only while the user still has the recovery code
-	// that was just checked (oldCodeHash). Two resets with the same code at the same moment:
-	// the first returns 1, the second finds the hash already replaced and returns 0.
-	// That is what makes a recovery code usable only once. Also clears both lockouts.
+	// Only while the checked code is still stored: this makes a code usable once
 	@Transactional
 	@Modifying
 	@Query("""

@@ -1,6 +1,3 @@
-// My orders: GET /orders/me?page=N&size=10 (newest first).
-// While an order is still moving (PENDING or AWAITING_PAYMENT) the list refreshes every
-// 5 seconds, so the user sees it change to Confirmed / Cancelled without reloading.
 
 import { api } from '../api.js';
 import { requireLogin, leaveShopIfAdmin } from '../session.js';
@@ -15,7 +12,6 @@ const message = document.getElementById('message');
 
 const ORDERS_PER_PAGE = 10;
 const POLL_MS = 5000;
-// Orders that can still change by themselves (and can still be cancelled)
 const ACTIVE = ['PENDING', 'AWAITING_PAYMENT'];
 
 let page = 0;
@@ -37,7 +33,7 @@ async function loadOrders(showSpinner) {
 			page = newPage;
 			loadOrders(true);
 		});
-		// Keep polling only while something can still change
+		// Poll only while something can still change
 		if (data.content.some((order) => ACTIVE.includes(order.status))) {
 			pollTimer = setTimeout(() => loadOrders(false), POLL_MS);
 		}
@@ -98,13 +94,12 @@ async function cancelOrder(order) {
 		showAlert(message, 'Order #' + order.id + ' was cancelled.', 'success');
 		refreshUnreadBadge();
 	} catch (error) {
-		// 409: the order moved on in the meantime (for example it was just paid)
 		showError(message, error, 'The order could not be cancelled.');
 	}
 	loadOrders(false);
 }
 
-// Start (an admin is sent to the admin pages: admins do not shop)
+// Start (admins are sent to the admin pages)
 if (await requireLogin() && !leaveShopIfAdmin()) {
 	renderNavbar('orders.html');
 	loadOrders(true);

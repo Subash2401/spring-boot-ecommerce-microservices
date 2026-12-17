@@ -21,8 +21,6 @@ import com.subash.userservice.entity.Role;
 import com.subash.userservice.entity.User;
 import com.subash.userservice.repository.UserRepository;
 
-// Admin seeding from ADMIN_USERNAME / ADMIN_PASSWORD. No Spring: the two @Value fields are
-// set directly with ReflectionTestUtils.
 @ExtendWith(MockitoExtension.class)
 class AdminBootstrapTest {
 
@@ -41,7 +39,7 @@ class AdminBootstrapTest {
 		assertThatThrownBy(() -> adminBootstrap.run(null))
 				.isInstanceOf(IllegalStateException.class)
 				.hasMessage("ADMIN_USERNAME and ADMIN_PASSWORD must not contain spaces; fix them in .env and restart");
-		verifyNoInteractions(userRepository); // nothing is looked up or saved
+		verifyNoInteractions(userRepository);
 	}
 
 	@Test
@@ -67,7 +65,7 @@ class AdminBootstrapTest {
 		ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
 		verify(userRepository).save(saved.capture());
 		assertThat(saved.getValue().getUsername()).isEqualTo("admin");
-		assertThat(saved.getValue().getRoles()).containsExactly(Role.ADMIN); // no USER role: admins do not shop
+		assertThat(saved.getValue().getRoles()).containsExactly(Role.ADMIN);
 	}
 
 	@Test

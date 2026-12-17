@@ -24,7 +24,6 @@ public class PaymentEventConsumer {
 
 	@KafkaListener(topics = "${kafka.topic.payment-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; KafkaErrorConfig sends it to the DLT without retries
 		PaymentEvent event = jsonMapper.readValue(message, PaymentEvent.class);
 
 		if (event.orderId() == null || event.userId() == null) {
@@ -38,9 +37,7 @@ public class PaymentEventConsumer {
 		String userId = String.valueOf(event.userId());
 
 		if ("SUCCESS".equals(event.status())) {
-			// An order cancelled before its payment was processed gets REFUNDED next, so do not
-			// tell the user it was placed. (If the cancel arrives after this event, both notices
-			// appear: topics are not ordered against each other, see docs/HOW-IT-WORKS.md.)
+			// Cancelled before payment: REFUNDED follows, so don't say it was placed
 			if (notificationService.hasNotification(orderId, "ORDER_CANCELLED")) {
 				log.info("Order {} already cancelled, skipping ORDER_PLACED", orderId);
 				return;
@@ -51,14 +48,12 @@ public class PaymentEventConsumer {
 			notificationService.saveNotification(userId, orderId, "PAYMENT_FAILED",
 					"Payment failed for order #" + orderId + ". Your order was not placed.");
 		} else if ("REFUNDED".equals(event.status())) {
-			// Safety net in Payment: the order was cancelled after it was paid
 			notificationService.saveNotification(userId, orderId, "PAYMENT_REFUNDED",
 					"Order #" + orderId + " was cancelled and your payment of " + rupees(event.amount()) + " has been refunded.");
 		}
 	}
 
-	// 999.5 -> "₹999.50", 125000 -> "₹1,25,000.00" (Indian grouping). A new NumberFormat
-	// each time, because NumberFormat is not thread-safe.
+	// New NumberFormat each time: it is not thread-safe
 	private static String rupees(BigDecimal amount) {
 		if (amount == null) {
 			return "the full amount";

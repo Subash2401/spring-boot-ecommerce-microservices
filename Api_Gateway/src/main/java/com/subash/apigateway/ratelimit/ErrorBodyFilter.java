@@ -15,9 +15,7 @@ import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
-// Two gateway filters end the response with a status but no body: RequestRateLimiter (429)
-// and RequestSize (413). This filter wraps the response so that, when it ends with one of
-// those statuses, a JSON ErrorResponse is written instead, like every other error.
+// RequestRateLimiter (429) and RequestSize (413) end with no body; write a JSON one
 @Component
 @RequiredArgsConstructor
 public class ErrorBodyFilter implements WebFilter {

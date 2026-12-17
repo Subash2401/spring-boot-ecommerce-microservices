@@ -14,9 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @Configuration
 public class FeignConfig {
 
-    // Timeouts for calls to Product Service: 2 s to connect, 5 s for the answer. Feign's
-    // defaults (10 s and 60 s) are far too long when ResilientProductClient retries up to
-    // 3 times. spring.cloud.openfeign.client.config.* in the config repo would override this.
+    // Feign's defaults (10 s / 60 s) are far too long with 3 retries
     @Bean
     public Request.Options feignTimeouts() {
         return new Request.Options(2, TimeUnit.SECONDS, 5, TimeUnit.SECONDS, true);

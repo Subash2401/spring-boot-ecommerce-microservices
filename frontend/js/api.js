@@ -1,11 +1,4 @@
-// The ONE place that talks to the backend. Every page calls api(...) instead of fetch(...).
-//
-// What it does for every request:
-// 1. adds "Authorization: Bearer <access token>" (unless auth: false)
-// 2. on 401 (access token expired), gets a new access token ONCE via /users/refresh
-//    (the browser sends the HttpOnly refresh cookie) and repeats the request
-// 3. if that fails too, clears the login and opens the login page
-// 4. turns every error into an ApiError with a friendly message
+// The only fetch wrapper: adds the token, refreshes once on 401, turns errors into ApiError
 
 import { API_BASE } from './config.js';
 import { getAccessToken, setAccessToken, clearSession, goToLogin } from './auth.js';
@@ -17,8 +10,7 @@ export class ApiError extends Error {
 	}
 }
 
-// Friendly messages per HTTP status. For 400, 401, 404, 409 and 423 the backend's own message
-// is shown instead, because it says exactly what is wrong (e.g. "Quantity cannot be more than 100").
+// For these statuses the backend's own message says exactly what is wrong
 const MESSAGES = {
 	0: 'Cannot reach the server. Is the backend running?',
 	400: 'Please check what you entered.',
@@ -35,7 +27,6 @@ const MESSAGES = {
 };
 const USE_BACKEND_MESSAGE = [400, 401, 404, 409, 423];
 
-// Sends one HTTP request. Returns the fetch Response (never throws for HTTP errors).
 async function send(path, { method = 'GET', body, auth = true, credentials = 'omit' }) {
 	const headers = {};
 	if (body !== undefined) {
@@ -50,21 +41,19 @@ async function send(path, { method = 'GET', body, auth = true, credentials = 'om
 			method,
 			headers,
 			body: body === undefined ? undefined : JSON.stringify(body),
-			credentials, // 'include' only for login/refresh/logout, so the cookie is sent and saved
+			credentials, // 'include' only for login/refresh/logout
 		});
 	} catch {
 		throw new ApiError(0, MESSAGES[0]);
 	}
 }
 
-// Reads {status, message} from an error response and picks the message to show.
 async function toApiError(response) {
 	let backendMessage = null;
 	try {
 		const data = await response.json();
 		backendMessage = data.message || null;
 	} catch {
-		// the body was empty or not JSON
 	}
 	const status = response.status;
 	const message = (USE_BACKEND_MESSAGE.includes(status) && backendMessage)
@@ -72,13 +61,7 @@ async function toApiError(response) {
 	return new ApiError(status, message);
 }
 
-// ---- Refreshing the access token -------------------------------------------------------
-// If two requests in this tab get 401 at the same moment and both refreshed, the second would
-// send an already-used refresh token; the backend treats that as theft and logs us out.
-// So all callers in this tab share ONE refresh (refreshInFlight).
-// Known limit: two TABS that refresh at the very same moment can still trigger that logout
-// (rare: only when both tabs' access tokens expire together). Browsers offer a cross-tab lock
-// (navigator.locks) only on HTTPS, and this site runs on plain HTTP.
+// One shared refresh per tab: a second refresh would reuse the token and log us out. No cross-tab lock: navigator.locks needs HTTPS
 let refreshInFlight = null;
 
 export function refreshAccessToken() {
@@ -87,7 +70,7 @@ export function refreshAccessToken() {
 			refreshInFlight = null;
 		});
 	}
-	return refreshInFlight; // resolves to true (new access token saved) or false
+	return refreshInFlight;
 }
 
 async function doRefresh() {
@@ -100,19 +83,17 @@ async function doRefresh() {
 		setAccessToken(data.accessToken);
 		return true;
 	} catch {
-		return false; // server unreachable: treat as "not logged in"
+		return false;
 	}
 }
 
-// ---- The function every page uses ------------------------------------------------------
-// Returns the parsed JSON body (or null for 204), or throws ApiError.
 export async function api(path, options = {}) {
 	let response = await send(path, options);
 
 	if (response.status === 401 && options.auth !== false) {
 		const refreshed = await refreshAccessToken();
 		if (refreshed) {
-			response = await send(path, options); // try once more with the new access token
+			response = await send(path, options);
 		}
 		if (!refreshed || response.status === 401) {
 			clearSession();

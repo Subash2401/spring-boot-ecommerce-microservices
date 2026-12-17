@@ -12,7 +12,7 @@ public class OrderItemRequest {
 	@NotBlank(message = "Product Id is required")
 	private String productId;
 
-	// Integer, not int: a missing quantity stays null and fails @NotNull instead of becoming 0
+	// Integer, not int: a missing quantity fails @NotNull instead of becoming 0
 	@NotNull(message = "Quantity is required")
 	@Positive(message = "Quantity must be at least 1")
 	@Max(value = 100, message = "Quantity cannot be more than 100")

@@ -12,8 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-// Every day at 04:00 UTC, delete refresh tokens of login sessions that ended (hit their
-// 30-day maximum) more than a day ago. They can never be used again.
 @Component
 @RequiredArgsConstructor
 @Slf4j

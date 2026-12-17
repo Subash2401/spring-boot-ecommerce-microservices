@@ -25,8 +25,6 @@ import com.subash.userservice.repository.UserRepository;
 import jakarta.servlet.Filter;
 import tools.jackson.databind.json.JsonMapper;
 
-// A token stays valid for 30 minutes, even when its user is deleted in the meantime.
-// Runs the real security filters; only the database (UserRepository) is a mock.
 @SpringJUnitWebConfig({ SecurityConfig.class, JwtAuthFilter.class, JwtUtil.class, CustomUserDetailsService.class,
 		CustomAuthenticationEntryPoint.class, CustomAccessDeniedHandler.class, DeletedUserTokenTest.JsonConfig.class })
 @TestPropertySource(properties = { "jwt.secret=only-for-this-test-only-for-this-test", "jwt.expiration=60000" })
@@ -79,7 +77,7 @@ class DeletedUserTokenTest {
 	void existingUser_passesTheSecurityFilters() throws Exception {
 		when(userRepository.findByUsername(USERNAME)).thenReturn(Optional.of(user));
 
-		// 404 because this test loads no controller: the request got past security
+		// 404: no controller is loaded, so the request got past security
 		mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + token))
 				.andExpect(status().isNotFound());
 	}

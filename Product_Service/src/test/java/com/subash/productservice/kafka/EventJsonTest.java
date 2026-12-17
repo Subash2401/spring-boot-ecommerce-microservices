@@ -8,8 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.json.JsonMapper;
 
-// Contract tests: each consumer record must read the JSON that the producing service writes
-// (extra fields are ignored), and the JSON this service publishes must not change.
 class EventJsonTest {
 
 	private final JsonMapper jsonMapper = JsonMapper.builder().build();
@@ -37,7 +35,7 @@ class EventJsonTest {
 	}
 
 	@Test
-	void inventoryEventJsonIsUnchanged() { // other services read this JSON
+	void inventoryEventJsonIsUnchanged() {
 		InventoryEvent event = new InventoryEvent(1L, 7L, new BigDecimal("100.00"), "REJECTED", "OUT_OF_STOCK");
 
 		assertThat(jsonMapper.readTree(jsonMapper.writeValueAsString(event))).isEqualTo(jsonMapper.readTree("""

@@ -15,17 +15,7 @@ import io.github.resilience4j.retry.Retry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-// The one way Order reads a product from Product Service: the Feign client, wrapped in a
-// retry and a circuit breaker (settings and reasons in ResilienceConfig).
-//
-//   retry( circuitBreaker( feign call ) )
-//
-// Every real attempt is counted by the circuit breaker. When the breaker is open it throws
-// CallNotPermittedException at once, which is not retried.
-//
-// Result for OrderService: the product, or
-//   ProductNotFoundException           -> 400 (unknown product id)
-//   ProductServiceUnavailableException -> 503 (Product down, slow, failing, or breaker open)
+// retry( circuitBreaker( feign ) ); an open breaker fails at once and is not retried
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -47,7 +37,6 @@ public class ResilientProductClient {
 			log.warn("Product service circuit breaker is open, not calling it for product {}", productId);
 			throw new ProductServiceUnavailableException();
 		} catch (FeignException e) {
-			// RetryableException (no connection, timeout) is a FeignException too
 			log.warn("Product service call failed for product {}: {}", productId, e.getMessage());
 			throw new ProductServiceUnavailableException();
 		}

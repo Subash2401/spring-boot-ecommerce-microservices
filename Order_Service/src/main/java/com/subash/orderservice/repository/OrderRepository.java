@@ -20,8 +20,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
 	List<Order> findByStatusAndCreatedAtBefore(OrderStatus status, LocalDateTime time);
 
-	// PENDING orders whose OrderEvent reached Kafka before sentBefore (the outbox row is SENT),
-	// or that are older than createdBefore (hard limit, also covers rows the monthly cleanup deleted)
+	// createdBefore is a hard limit for events that never left the outbox
 	@Query("""
 			SELECT o FROM Order o WHERE o.status = :status AND (o.createdAt < :createdBefore OR EXISTS (
 			  SELECT e FROM OutboxEvent e WHERE e.eventKey = CAST(o.id AS String)

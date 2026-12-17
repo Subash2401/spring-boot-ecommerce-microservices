@@ -29,8 +29,7 @@ public class Product {
 	private long quantity;
 	@Version
 	private Long version;
-	// Stock held for orders (see InventoryService). Internal: never shown in the API,
-	// because it contains other customers' order ids
+	// Never in the API: it contains other customers' order ids
 	@JsonIgnore
 	private List<StockHold> holds = new ArrayList<>();
 }

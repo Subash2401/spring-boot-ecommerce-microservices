@@ -20,7 +20,6 @@ import com.subash.paymentservice.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-// Every endpoint needs a logged-in user (second layer behind the URL rules); ownership is checked in the service
 @PreAuthorize("isAuthenticated()")
 @RequestMapping("/payments")
 @RequiredArgsConstructor
@@ -28,7 +27,6 @@ public class PaymentController {
 
 	private final PaymentService paymentService;
 
-	// Admin orders page: ?orderIds=1,2,3 (at most 50) -> [{orderId, status}]
 	@PreAuthorize("hasRole('ADMIN')")
 	@GetMapping("/status")
 	public ResponseEntity<List<PaymentStatusResponse>> getStatuses(@RequestParam List<Long> orderIds) {
@@ -41,7 +39,6 @@ public class PaymentController {
 		return ResponseEntity.ok(paymentService.getPaymentByOrderId(orderId, userId, isAdmin(authentication)));
 	}
 
-	// Only shoppers (ROLE_USER) pay; an admin gets 403
 	@PreAuthorize("hasRole('USER')")
 	@PostMapping("/order/{orderId}/pay")
 	public ResponseEntity<PaymentResponse> pay(@PathVariable Long orderId, @AuthenticationPrincipal Long userId) {

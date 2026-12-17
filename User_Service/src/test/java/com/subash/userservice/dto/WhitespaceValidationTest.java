@@ -15,8 +15,6 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 
-// The whitespace rules of sign-up, login and password reset, checked with the real Bean
-// Validation engine (the same one @Valid uses in the controller). No Spring, no database.
 class WhitespaceValidationTest {
 
 	private static ValidatorFactory factory;
@@ -33,8 +31,6 @@ class WhitespaceValidationTest {
 		factory.close();
 	}
 
-	// ---- sign-up -------------------------------------------------------------------------
-
 	@Test
 	void register_validValues_pass() {
 		assertThat(messages(register("John Smith", "john.smith", "secret123"))).isEmpty();
@@ -47,14 +43,13 @@ class WhitespaceValidationTest {
 	}
 
 	@Test
-	void register_emptyName_isStillRequired() { // empty passes the whitespace check, @NotBlank reports it
+	void register_emptyName_isStillRequired() {
 		assertThat(messages(register("", "john", "secret123"))).containsExactly("Name is required");
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "bob smith", " bob", "bob ", "bob x" }) // the last one: a non-breaking space
+	@ValueSource(strings = { "bob smith", " bob", "bob ", "bob x" }) // the last one has a non-breaking space
 	void register_usernameWithWhitespace_givesOnlyTheSpacesMessage(String username) {
-		// Not also "Username must be 3 to 20 characters ...": the format check runs only after this one passes
 		assertThat(messages(register("Bob", username, "secret123"))).containsExactly("Username can't contain spaces");
 	}
 
@@ -71,8 +66,6 @@ class WhitespaceValidationTest {
 		assertThat(messages(request)).containsExactly("Password can't contain spaces");
 	}
 
-	// ---- login ---------------------------------------------------------------------------
-
 	@Test
 	void login_validValues_pass() {
 		assertThat(messages(login("Bob", "secret123"))).isEmpty();
@@ -87,8 +80,6 @@ class WhitespaceValidationTest {
 	void login_passwordWithSpace_isRejected() {
 		assertThat(messages(login("bob", " secret123"))).containsExactly("Password can't contain spaces");
 	}
-
-	// ---- password reset ------------------------------------------------------------------
 
 	@Test
 	void reset_recoveryCodeMayContainSpacesAndDashes() {
@@ -107,15 +98,11 @@ class WhitespaceValidationTest {
 				.containsExactlyInAnyOrder("New password can't contain spaces", "Repeated password can't contain spaces");
 	}
 
-	// ---- lower case, never trimmed -------------------------------------------------------
-
 	@Test
 	void normalize_onlyLowercases_andNeverTrims() {
 		assertThat(UsernameRules.normalize("Bob.Smith")).isEqualTo("bob.smith");
-		assertThat(UsernameRules.normalize(" Bob ")).isEqualTo(" bob "); // whitespace is refused earlier
+		assertThat(UsernameRules.normalize(" Bob ")).isEqualTo(" bob ");
 	}
-
-	// ---- helpers -------------------------------------------------------------------------
 
 	private static List<String> messages(Object request) {
 		return validator.validate(request).stream().map(ConstraintViolation::getMessage).toList();

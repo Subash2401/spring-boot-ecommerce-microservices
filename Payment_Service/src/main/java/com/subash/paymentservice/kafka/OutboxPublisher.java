@@ -17,10 +17,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-// Sends PENDING outbox events to Kafka in id order. On a failure it stops (so order is
-// kept) and waits 2, 4, 8 ... up to 30 seconds before trying again.
-// A crash after the send but before SENT is saved sends the event again; consumers
-// already ignore duplicates.
+// Stops at the first failure to keep the order; duplicates after a crash are ignored by consumers
 @Component
 @RequiredArgsConstructor
 @Slf4j

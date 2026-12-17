@@ -3,11 +3,10 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<!-- Content-Security-Policy: the browser only runs scripts from our own files and the
-	     Bootstrap CDN, and only talks to our API. Inline scripts are blocked (XSS protection). -->
+	<!-- CSP: no inline scripts, only our files, the Bootstrap CDN and our API -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' https://cdn.jsdelivr.net; connect-src http://localhost:8080; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 	<title>Log in - E-Cart</title>
-	<!-- Bootstrap 5.3.9, pinned. "integrity" makes the browser refuse the file if the CDN ever changes it. -->
+	<!-- integrity: refuse the file if the CDN ever changes it -->
 	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
 		integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
 	<link rel="stylesheet" href="css/app.css">

@@ -24,7 +24,6 @@ public class JwtUtil {
 	@Value("${jwt.expiration}")
 	private long expirationMs;
 	
-	// Access token lifetime in seconds, for the expiresIn field of the login response
 	public long getExpirationSeconds() {
 		return expirationMs / 1000;
 	}
@@ -37,7 +36,6 @@ public class JwtUtil {
 		Date now = new Date();
 		Date expiry = new Date(now.getTime() + expirationMs);
 
-		// e.g. ["ROLE_USER"]; the other services read userId and roles from the token
 		List<String> roles = userDetails.getAuthorities().stream()
 				.map(GrantedAuthority::getAuthority)
 				.toList();

@@ -20,7 +20,6 @@ public class OrderEventConsumer {
 
 	@KafkaListener(topics = "${kafka.topic.order-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; KafkaErrorConfig sends it to the DLT without retries
 		OrderEvent event = jsonMapper.readValue(message, OrderEvent.class);
 
 		if (event.orderId() == null || event.userId() == null) {

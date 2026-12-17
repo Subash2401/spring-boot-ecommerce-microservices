@@ -23,7 +23,6 @@ public class JwtUtil {
 		return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
 	}
 
-	// Throws JwtException if the signature is wrong or the token has expired
 	public Claims parseClaims(String token) {
 		return Jwts.parser()
 				.verifyWith(getSigninKey())
@@ -32,7 +31,7 @@ public class JwtUtil {
 				.getPayload();
 	}
 
-	// A small JSON number comes back as Integer, a big one as Long, so read it as Number
+	// A small JSON number comes back as Integer, a big one as Long
 	public Long extractUserId(Claims claims) {
 		Number userId = claims.get("userId", Number.class);
 		return userId == null ? null : userId.longValue();

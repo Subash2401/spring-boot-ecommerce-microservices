@@ -51,8 +51,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 			}
 				
 		}
-		// UsernameNotFoundException: the user was deleted after the token was issued.
-		// The request goes on without a login, so a protected URL answers 401.
+		// User deleted after the token was issued: continue unauthenticated (401)
 		catch (JwtException | IllegalArgumentException | UsernameNotFoundException ex) {
 			log.warn("Invalid JWT token rejected: {}", ex.getMessage());
 		}

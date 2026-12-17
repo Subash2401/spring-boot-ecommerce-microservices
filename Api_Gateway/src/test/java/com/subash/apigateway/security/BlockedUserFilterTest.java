@@ -25,15 +25,12 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 import tools.jackson.databind.json.JsonMapper;
 
-// The block list check for deleted users. No Spring, no Redis: Mockito fakes the template,
-// and MockServerWebExchange is a request that never leaves the test.
 @ExtendWith(MockitoExtension.class)
 class BlockedUserFilterTest {
 
 	@Mock
 	private ReactiveStringRedisTemplate redis;
 
-	// Set to true when the request is passed on to the rest of the chain (the route)
 	private final AtomicBoolean passedOn = new AtomicBoolean(false);
 	private final WebFilterChain chain = exchange -> {
 		passedOn.set(true);
@@ -61,7 +58,7 @@ class BlockedUserFilterTest {
 	}
 
 	@Test
-	void requestWithoutToken_passes_withoutAskingRedis() { // open paths such as GET /products
+	void requestWithoutToken_passes_withoutAskingRedis() {
 		ServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/products"));
 
 		filter().filter(exchange, chain).block();
@@ -83,9 +80,7 @@ class BlockedUserFilterTest {
 		return new BlockedUserFilter(redis, new JsonAuthenticationEntryPoint(JsonMapper.builder().build()));
 	}
 
-	// Runs the filter the way the real chain does after a passed JWT check: the decoded token
-	// is in Spring Security's reactive context (ReactiveSecurityContextHolder), NOT on
-	// exchange.getPrincipal() (that is still empty at this point; see BlockedUserSecurityChainTest)
+	// The JWT check puts the token in the reactive context, not on getPrincipal()
 	private void runAsUser(Long userId, ServerWebExchange exchange) {
 		Jwt jwt = Jwt.withTokenValue("token").header("alg", "HS256").subject("alice").claim("userId", userId).build();
 		filter().filter(exchange, chain)

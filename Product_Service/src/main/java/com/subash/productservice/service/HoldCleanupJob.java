@@ -18,9 +18,7 @@ import com.subash.productservice.model.Product;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-// Paid holds are sold stock; they are only kept so a refund can give the stock back.
-// Every day at 03:00 UTC, remove paid holds older than 7 days. This never changes any
-// stock quantity and running it twice does nothing extra, so it needs no ShedLock.
+// Never changes stock and is harmless twice, so no ShedLock
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -33,7 +31,7 @@ public class HoldCleanupJob {
 	@Scheduled(cron = "0 0 3 * * *", zone = "UTC")
 	public void removeOldPaidHolds() {
 		LocalDateTime cutoff = LocalDateTime.now().minusDays(KEEP_PAID_HOLDS_DAYS);
-		// Spring stores LocalDateTime as a Date in the JVM's zone; the raw $pull needs the same Date
+		// Spring stores LocalDateTime as a Date in the JVM zone; the raw $pull needs the same
 		Date cutoffDate = Date.from(cutoff.atZone(ZoneId.systemDefault()).toInstant());
 		Document oldPaidHold = new Document("paid", true).append("createdAt", new Document("$lt", cutoffDate));
 		UpdateResult result = mongoTemplate.updateMulti(Query.query(Criteria.where("holds").elemMatch(

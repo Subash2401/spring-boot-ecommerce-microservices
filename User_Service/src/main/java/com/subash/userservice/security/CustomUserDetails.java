@@ -31,7 +31,6 @@ public class CustomUserDetails implements UserDetails {
 		return user.getPassword();
 	}
 
-	// Spring Security's "username" is our username (also the token's "sub")
 	@Override
 	public String getUsername() {
 

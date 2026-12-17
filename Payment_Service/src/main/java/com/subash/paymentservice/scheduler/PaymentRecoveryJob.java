@@ -14,10 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 
-// A payment stays PROCESSING only if the service died (or the gateway call failed)
-// between charging and saving the result. After 2 minutes this job asks the gateway what
-// happened for that order and finishes the payment, which also writes the PaymentEvent
-// to the outbox. If the gateway has no record, nothing was charged, so it becomes FAILED.
+// No gateway record means nothing was charged, so FAILED
 @Component
 @RequiredArgsConstructor
 @Slf4j

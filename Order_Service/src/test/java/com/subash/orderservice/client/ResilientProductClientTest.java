@@ -27,9 +27,6 @@ import feign.Request;
 import feign.Response;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 
-// Retry and circuit breaker around the Product Service call. The Feign client is a Mockito
-// mock; the Retry and CircuitBreaker are the real ones from ResilienceConfig (new ones for
-// every test, so one test's failures do not open the breaker for the next).
 @ExtendWith(MockitoExtension.class)
 class ResilientProductClientTest {
 
@@ -49,15 +46,15 @@ class ResilientProductClientTest {
 	@Test
 	void oneTemporaryFailure_isRetried_andTheOrderStillWorks() {
 		when(productServiceClient.getProductById("p1"))
-				.thenThrow(feignError(503)) // Product restarting ...
-				.thenReturn(product("p1")); // ... and back 300 ms later
+				.thenThrow(feignError(503))
+				.thenReturn(product("p1"));
 
 		assertThat(client.getProduct("p1").getId()).isEqualTo("p1");
 		verify(productServiceClient, times(2)).getProductById("p1");
 	}
 
 	@Test
-	void unknownProduct_isNotRetried_andGivesProductNotFound() { // -> 400
+	void unknownProduct_isNotRetried_andGivesProductNotFound() {
 		when(productServiceClient.getProductById("nope")).thenThrow(feignError(404));
 
 		assertThatThrownBy(() -> client.getProduct("nope")).isInstanceOf(ProductNotFoundException.class);
@@ -65,7 +62,7 @@ class ResilientProductClientTest {
 	}
 
 	@Test
-	void productKeepsFailing_isTriedThreeTimes_thenGivesServiceUnavailable() { // -> 503
+	void productKeepsFailing_isTriedThreeTimes_thenGivesServiceUnavailable() {
 		when(productServiceClient.getProductById("p1")).thenThrow(feignError(500));
 
 		assertThatThrownBy(() -> client.getProduct("p1")).isInstanceOf(ProductServiceUnavailableException.class);
@@ -76,12 +73,11 @@ class ResilientProductClientTest {
 	void afterRepeatedFailures_theBreakerOpens_andProductIsNotCalledAnyMore() {
 		when(productServiceClient.getProductById("p1")).thenThrow(feignError(500));
 
-		// two orders, each failing after its retries: 5 failed calls are enough to open it
+		// 5 failed calls open the breaker
 		assertThatThrownBy(() -> client.getProduct("p1")).isInstanceOf(ProductServiceUnavailableException.class);
 		assertThatThrownBy(() -> client.getProduct("p1")).isInstanceOf(ProductServiceUnavailableException.class);
 		assertThat(circuitBreaker.getState()).isEqualTo(CircuitBreaker.State.OPEN);
 
-		// the next order gets 503 at once, without waiting for Product
 		clearInvocations(productServiceClient);
 		assertThatThrownBy(() -> client.getProduct("p1")).isInstanceOf(ProductServiceUnavailableException.class);
 		verifyNoInteractions(productServiceClient);
@@ -93,7 +89,6 @@ class ResilientProductClientTest {
 		return product;
 	}
 
-	// The exception Feign throws for an HTTP error status (404 -> FeignException.NotFound, ...)
 	private static FeignException feignError(int status) {
 		Request request = Request.create(Request.HttpMethod.GET, "/products/x", Map.of(), null,
 				StandardCharsets.UTF_8, null);

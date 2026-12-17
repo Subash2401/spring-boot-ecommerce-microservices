@@ -20,7 +20,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.subash.userservice.exception.BlockListUnavailableException;
 
-// The block list entry for a deleted user. No Spring, no Redis: Mockito fakes the template.
 @ExtendWith(MockitoExtension.class)
 class UserBlockListTest {
 
@@ -34,7 +33,7 @@ class UserBlockListTest {
 
 	@BeforeEach
 	void setUp() {
-		ReflectionTestUtils.setField(userBlockList, "accessTokenMillis", 1_800_000L); // 30 minutes
+		ReflectionTestUtils.setField(userBlockList, "accessTokenMillis", 1_800_000L);
 		when(redis.opsForValue()).thenReturn(values);
 	}
 

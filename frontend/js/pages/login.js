@@ -1,4 +1,3 @@
-// Login page: username + password -> access token (sessionStorage) + refresh cookie (HttpOnly).
 
 import { api } from '../api.js';
 import { setAccessToken, setCurrentUser, safeNextPage } from '../auth.js';
@@ -12,7 +11,6 @@ const form = document.getElementById('login-form');
 const message = document.getElementById('message');
 const params = new URLSearchParams(location.search);
 
-// Messages from other pages ("you are registered", "you logged out")
 if (params.get('registered')) {
 	showAlert(message, 'Your account was created. Please log in.', 'success');
 }
@@ -24,9 +22,8 @@ if (params.get('loggedOut')) {
 }
 
 form.addEventListener('submit', async (event) => {
-	event.preventDefault(); // we send the form ourselves with fetch
+	event.preventDefault();
 	clearAlert(message);
-	// Not trimmed: no username or password can contain spaces, so say so instead
 	const username = document.getElementById('username').value;
 	const password = document.getElementById('password').value;
 	if (!username || !password) {
@@ -44,20 +41,17 @@ form.addEventListener('submit', async (event) => {
 
 	await withBusyButton(document.getElementById('submit'), async () => {
 		try {
-			// credentials: 'include' lets the browser save the refresh-token cookie from the answer
+			// Lets the browser save the refresh cookie
 			const tokens = await api('/users/login', {
 				method: 'POST', body: { username, password }, auth: false, credentials: 'include',
 			});
 			setAccessToken(tokens.accessToken);
 			setCurrentUser(await api('/users/me'));
 			rememberLogin();
-			// An admin always goes to the admin pages, never back to the cart or another shop page
 			if (!leaveShopIfAdmin()) {
 				location.href = safeNextPage(params.get('next'));
 			}
 		} catch (error) {
-			// 401 "Invalid username or password" (also for a locked account, so the answer never
-			// tells whether the username exists), 429 too many tries: ApiError has the message
 			showError(message, error, 'Login failed.');
 		}
 	});

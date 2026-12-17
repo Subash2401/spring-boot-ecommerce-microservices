@@ -20,8 +20,6 @@ import com.subash.paymentservice.model.PaymentStatus;
 import com.subash.paymentservice.repository.PaymentRepository;
 import com.subash.paymentservice.service.PaymentService;
 
-// The recovery job finishes payments that were left in PROCESSING (the service died
-// between charging the gateway and saving the result).
 @ExtendWith(MockitoExtension.class)
 class PaymentRecoveryJobTest {
 
@@ -42,14 +40,11 @@ class PaymentRecoveryJobTest {
 		when(paymentRepository.findByStatusAndUpdatedAtBefore(eq(PaymentStatus.PROCESSING), any()))
 				.thenReturn(List.of(charged, neverCharged));
 		when(paymentGateway.findResult(100L)).thenReturn(Optional.of(true));
-		when(paymentGateway.findResult(200L)).thenReturn(Optional.empty()); // the gateway never saw it
-		// the first one fails to save (say, the database is busy) ...
+		when(paymentGateway.findResult(200L)).thenReturn(Optional.empty());
 		when(paymentService.completePayment(1L, true)).thenThrow(new RuntimeException("database busy"));
 
 		job.resolveStuckPayments();
 
-		// ... the second one is still completed, as FAILED because it was never charged;
-		// the first one is simply tried again on the next run
 		verify(paymentService).completePayment(1L, true);
 		verify(paymentService).completePayment(2L, false);
 	}

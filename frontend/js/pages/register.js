@@ -1,12 +1,10 @@
-// Register page: name + username + password (twice) -> creates the account, then shows the
-// recovery code ONCE (with a download button) before the user goes on to the login page.
 
 import { api } from '../api.js';
 import { renderNavbar, showAlert, showError, clearAlert, withBusyButton } from '../ui.js';
 import { showRecoveryCode } from '../recovery-code.js';
 import { NAME_MESSAGE, isValidName, hasWhitespace } from '../input-rules.js';
 
-// Same rule as the backend (UsernameRules.PATTERN): 3-20 letters, digits, '.', '_' or '-'
+// Same rule as UsernameRules.PATTERN
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,20}$/;
 
 renderNavbar('register.html');
@@ -17,13 +15,11 @@ const message = document.getElementById('message');
 form.addEventListener('submit', async (event) => {
 	event.preventDefault();
 	clearAlert(message);
-	// Not trimmed: a value with wrong spaces gets a message instead of being changed silently
 	const name = document.getElementById('name').value;
 	const username = document.getElementById('username').value;
 	const password = document.getElementById('password').value;
 	const confirmPassword = document.getElementById('confirm-password').value;
 
-	// Quick checks in the browser; the backend checks everything again.
 	if (!name || !username || !password || !confirmPassword) {
 		showAlert(message, 'Please fill in all fields.');
 		return;
@@ -62,7 +58,6 @@ form.addEventListener('submit', async (event) => {
 			const account = await api('/users/register', {
 				method: 'POST', body: { name, username, password, confirmPassword }, auth: false,
 			});
-			// The answer contains the recovery code; this is the only time it is ever sent
 			document.getElementById('register-box').classList.add('d-none');
 			const recovery = document.getElementById('recovery');
 			recovery.classList.remove('d-none');
@@ -72,11 +67,10 @@ form.addEventListener('submit', async (event) => {
 				username: account.username,
 				code: account.recoveryCode,
 				continueText: 'Continue to log in',
-				// Only a flag in the URL, never the username (URLs end up in history and logs)
+				// Only a flag in the URL, never the username (URLs end up in logs)
 				continueHref: 'login.html?registered=1',
 			});
 		} catch (error) {
-			// 400: the backend says which field is wrong; 409: username already taken
 			showError(message, error, 'Registration failed.');
 		}
 	});

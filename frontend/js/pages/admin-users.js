@@ -1,8 +1,3 @@
-// Admin: list of all users, from GET /users/all?page=..&size=.. (oldest first), with a Delete
-// button for every user that is not an admin: DELETE /users/{id} after a confirmation.
-// The page is only SHOWN to admins; the backend checks the ADMIN role anyway
-// (a normal user gets 403) and refuses to delete an admin account (409).
-// A deleted user's orders and payments stay; the Admin: orders page shows "deleted user".
 
 import { api } from '../api.js';
 import { isAdmin } from '../auth.js';
@@ -17,7 +12,7 @@ const pager = document.getElementById('pager');
 
 const PER_PAGE = 10;
 let page = 0;
-let rowsOnPage = 0; // to step back one page when its last user is deleted
+let rowsOnPage = 0;
 
 async function loadUsers() {
 	showLoading(list, 'Loading users...');
@@ -39,7 +34,6 @@ async function loadUsers() {
 	}
 }
 
-// Every value is set with textContent (through el), so a name like "<b>x</b>" shows as text
 function userTable(users) {
 	const rows = users.map((user) => el('tr', {}, [
 		el('td', { class: 'text-muted', text: String(user.id) }),
@@ -48,7 +42,6 @@ function userTable(users) {
 		el('td', {}, user.roles.map((role) => el('span', {
 			class: 'badge me-1 ' + (role === 'ADMIN' ? 'bg-danger' : 'bg-secondary'), text: role,
 		}))),
-		// Admins cannot be deleted (the backend refuses too), so they get no button
 		el('td', { class: 'text-end' }, [
 			user.roles.includes('ADMIN') ? null : el('button', {
 				class: 'btn btn-sm btn-outline-danger', text: 'Delete', on: { click: () => deleteUser(user) },
@@ -85,16 +78,14 @@ async function deleteUser(user) {
 		await api('/users/' + user.id, { method: 'DELETE' });
 		showAlert(message, 'The user "' + user.username + '" was deleted.', 'success');
 		if (rowsOnPage === 1 && page > 0) {
-			page -= 1; // that was the only user on this page
+			page -= 1;
 		}
 		loadUsers();
 	} catch (error) {
-		// 409 admin account, 404 already deleted, 503 try again later: ApiError has the message
 		showError(message, error, 'Could not delete the user.');
 	}
 }
 
-// Start
 if (await requireLogin()) {
 	renderNavbar('admin-users.html');
 	if (isAdmin()) {

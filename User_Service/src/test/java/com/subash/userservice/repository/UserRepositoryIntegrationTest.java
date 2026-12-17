@@ -19,8 +19,6 @@ import com.subash.userservice.entity.User;
 
 import jakarta.persistence.EntityManager;
 
-// UserRepository against a real MySQL 8.4 that Testcontainers starts in Docker (Docker must be
-// running). Flyway creates the schema from V1, ddl-auto=validate checks the User entity against it.
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate")
 @Testcontainers
 class UserRepositoryIntegrationTest {
@@ -61,7 +59,7 @@ class UserRepositoryIntegrationTest {
 	}
 
 	@Test
-	void resetPassword_worksOnlyOnceWithTheSameOldCode() { // one-time use, checked by the database
+	void resetPassword_worksOnlyOnceWithTheSameOldCode() {
 		User user = user("alice", Role.USER);
 		user.setRecoveryCodeHash("old-code-hash");
 		user.setFailedLoginAttempts(3);
@@ -71,8 +69,8 @@ class UserRepositoryIntegrationTest {
 		int second = userRepository.resetPassword(id, "old-code-hash", "other-password-hash", "other-code-hash");
 
 		assertThat(first).isEqualTo(1);
-		assertThat(second).isZero(); // the old code is gone, so the second reset changes nothing
-		entityManager.clear(); // read the row again from the database, not from Hibernate's cache
+		assertThat(second).isZero();
+		entityManager.clear(); // read the row from the database, not Hibernate's cache
 		User saved = userRepository.findById(id).orElseThrow();
 		assertThat(saved.getPassword()).isEqualTo("new-password-hash");
 		assertThat(saved.getRecoveryCodeHash()).isEqualTo("new-code-hash");
@@ -80,7 +78,6 @@ class UserRepositoryIntegrationTest {
 	}
 
 	private static User user(String username, Role role) {
-		// "x".repeat(60): the column holds a 60-character BCrypt hash
 		return User.builder().name("Test").username(username).password("x".repeat(60)).roles(Set.of(role)).build();
 	}
 }

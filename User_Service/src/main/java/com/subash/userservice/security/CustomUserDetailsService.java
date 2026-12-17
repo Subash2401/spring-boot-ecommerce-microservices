@@ -20,7 +20,6 @@ public class CustomUserDetailsService implements UserDetailsService {
 	@Override
 	public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
 		
-		// Login passes the typed username, the JWT filter the token's "sub"; both are compared in lower case
 		User user = userRepository.findByUsername(UsernameRules.normalize(username))
 				.orElseThrow(() -> new UsernameNotFoundException("User not found"));
 		return new CustomUserDetails(user);

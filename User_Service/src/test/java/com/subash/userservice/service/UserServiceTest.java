@@ -43,7 +43,6 @@ import com.subash.userservice.exception.UsernameTakenException;
 import com.subash.userservice.repository.UserRepository;
 import com.subash.userservice.security.JwtUtil;
 
-// Unit tests for sign-up and login. No Spring, no database: Mockito fakes the dependencies.
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
@@ -64,8 +63,6 @@ class UserServiceTest {
 
 	@InjectMocks
 	private UserService userService;
-
-	// ---- sign-up -------------------------------------------------------------------------
 
 	@Test
 	void register_storesTheUsernameInLowerCase_andOnlyHashes_andReturnsTheRecoveryCodeOnce() {
@@ -92,7 +89,7 @@ class UserServiceTest {
 	}
 
 	@Test
-	void register_takenUsername_isRefused() { // 409 "Username is already taken"
+	void register_takenUsername_isRefused() {
 		when(userRepository.existsByUsername("alice")).thenReturn(true);
 
 		assertThatThrownBy(() -> userService.registerUser(register("ALICE"))).isInstanceOf(UsernameTakenException.class);
@@ -109,8 +106,6 @@ class UserServiceTest {
 		assertThatThrownBy(() -> userService.registerUser(register("alice"))).isInstanceOf(UsernameTakenException.class);
 	}
 
-	// ---- login: every failure looks the same ---------------------------------------------
-
 	@Test
 	void login_lockedAccount_givesTheSameErrorAsAWrongPassword() {
 		User user = user();
@@ -119,7 +114,6 @@ class UserServiceTest {
 
 		assertThatThrownBy(() -> userService.loginUser(login("alice", "secret123")))
 				.isInstanceOf(BadCredentialsException.class);
-		// The password is still checked, so a locked account answers as slowly as any other
 		verify(passwordEncoder).matches("secret123", "bcrypt-hash");
 		verify(authenticationManager, never()).authenticate(any());
 	}
@@ -132,7 +126,6 @@ class UserServiceTest {
 
 		assertThatThrownBy(() -> userService.loginUser(login("Alice", "wrong-password")))
 				.isInstanceOf(BadCredentialsException.class);
-		// Only the counter is written, never the whole user
 		verify(userRepository).updateLoginFailures(1L, 1, null);
 		verify(userRepository, never()).save(any());
 	}
@@ -148,8 +141,6 @@ class UserServiceTest {
 		verify(userRepository, never()).updateLoginFailures(any(), anyInt(), any());
 	}
 
-	// ---- delete (admin) -------------------------------------------------------------------
-
 	@Test
 	void deleteUser_blocksFirst_thenDeletesRefreshTokens_thenTheUser() {
 		User alice = user();
@@ -157,7 +148,6 @@ class UserServiceTest {
 
 		userService.deleteUser(1L);
 
-		// The order matters: blocked before anything is deleted
 		InOrder order = inOrder(userBlockList, refreshTokenService, userRepository);
 		order.verify(userBlockList).block(1L);
 		order.verify(refreshTokenService).deleteAllForUser(1L);
@@ -165,7 +155,7 @@ class UserServiceTest {
 	}
 
 	@Test
-	void deleteUser_admin_isRefused_andNothingHappens() { // 409, also when an admin tries itself
+	void deleteUser_admin_isRefused_andNothingHappens() {
 		User admin = User.builder().id(2L).name("Administrator").username("admin").password("bcrypt-hash")
 				.roles(Set.of(Role.ADMIN)).build();
 		when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
@@ -184,7 +174,7 @@ class UserServiceTest {
 	}
 
 	@Test
-	void deleteUser_blockListDown_deletesNothing() { // 503: a deleted user must never keep a working token
+	void deleteUser_blockListDown_deletesNothing() {
 		when(userRepository.findById(1L)).thenReturn(Optional.of(user()));
 		doThrow(new BlockListUnavailableException(new RuntimeException("Redis down"))).when(userBlockList).block(1L);
 
@@ -209,11 +199,8 @@ class UserServiceTest {
 		return request;
 	}
 
-	// ---- admin orders page: id -> username ---------------------------------------------------
-
 	@Test
 	void getUsernames_givesKnownUsers_andLeavesOutDeletedOnes() {
-		// user 1 exists, user 99 was deleted: findAllById simply does not return it
 		when(userRepository.findAllById(List.of(1L, 99L))).thenReturn(List.of(user()));
 
 		Map<Long, String> names = userService.getUsernames(List.of(1L, 99L));
@@ -222,7 +209,7 @@ class UserServiceTest {
 	}
 
 	@Test
-	void getUsernames_moreThan50Ids_isRefused() { // 400
+	void getUsernames_moreThan50Ids_isRefused() {
 		List<Long> ids = LongStream.rangeClosed(1, 51).boxed().toList();
 
 		assertThatThrownBy(() -> userService.getUsernames(ids)).isInstanceOf(BadRequestException.class);

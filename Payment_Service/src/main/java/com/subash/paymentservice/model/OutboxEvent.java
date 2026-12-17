@@ -18,8 +18,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-// A Kafka message saved in the same transaction as the payment change, then sent by
-// OutboxPublisher. So the event is never lost and never sent for a change that rolled back.
 @Entity
 @Table(name = "outbox_events", indexes = @Index(name = "idx_outbox_status_id", columnList = "status, id"))
 @Getter
@@ -37,7 +35,7 @@ public class OutboxEvent {
 	@Column(name = "event_key", nullable = false, length = 100)
 	private String eventKey;
 
-	// Plain TEXT. No @Lob: on PostgreSQL that would store a large-object id instead of the text
+	// No @Lob: on PostgreSQL that stores a large-object id
 	@Column(nullable = false, columnDefinition = "TEXT")
 	private String payload;
 

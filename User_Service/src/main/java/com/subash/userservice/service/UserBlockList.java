@@ -11,23 +11,16 @@ import com.subash.userservice.exception.BlockListUnavailableException;
 
 import lombok.RequiredArgsConstructor;
 
-// The block list of deleted users, in the Redis that the API gateway also uses.
-//
-// Why: an access token stays valid until it expires (at most 30 minutes), and Order, Payment,
-// Product and Notification only check its signature. So when a user is deleted, their id is
-// written here, and the gateway answers 401 to every token with that userId
-// (Api_Gateway security/BlockedUserFilter). The entry expires together with the last token
-// that could still exist, so the list never grows.
+// Other services only check token signatures, so the gateway refuses users listed here
 @Component
 @RequiredArgsConstructor
 public class UserBlockList {
 
-	// The same key as in the gateway's BlockedUserFilter: "blocked-user:<userId>"
+	// Same key as the gateway's BlockedUserFilter
 	static final String KEY_PREFIX = "blocked-user:";
 
 	private final StringRedisTemplate redis;
 
-	// Access-token lifetime in milliseconds (the same property JwtUtil uses)
 	@Value("${jwt.expiration}")
 	private long accessTokenMillis;
 
@@ -35,7 +28,7 @@ public class UserBlockList {
 		try {
 			redis.opsForValue().set(KEY_PREFIX + userId, "deleted", Duration.ofMillis(accessTokenMillis));
 		} catch (DataAccessException e) {
-			// Redis down: the caller must not delete the user (their token would keep working)
+			// The caller must not delete the user then
 			throw new BlockListUnavailableException(e);
 		}
 	}

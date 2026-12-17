@@ -17,7 +17,6 @@ public class InventoryEventConsumer {
 
 	@KafkaListener(topics = "${kafka.topic.inventory-events}", groupId = "${spring.kafka.consumer.group-id}")
 	public void consume(String message) {
-		// Unreadable JSON throws JacksonException; KafkaErrorConfig sends it to the DLT without retries
 		InventoryEvent event = jsonMapper.readValue(message, InventoryEvent.class);
 		orderService.handleInventoryResult(event.orderId(), event.status());
 	}

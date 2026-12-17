@@ -15,7 +15,6 @@ import lombok.NoArgsConstructor;
 
 @Document(collection = "notifications")
 @CompoundIndex(name = "order_type_unique", def = "{'orderId':1, 'type':1}", unique = true)
-// For the paged "my notifications" lists (userId, then newest first)
 @CompoundIndex(name = "user_created", def = "{'userId':1, 'createdAt':-1}")
 @Getter
 @Setter
