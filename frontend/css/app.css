@@ -1,0 +1,58 @@
+/* Our own styles on top of Bootstrap. Kept small on purpose. */
+
+body {
+	background-color: #f5f6f8;
+	min-height: 100vh;
+}
+
+/* Product cards: same height, button at the bottom */
+.product-card {
+	height: 100%;
+}
+
+.product-card .card-body {
+	display: flex;
+	flex-direction: column;
+}
+
+.product-card .card-text {
+	flex-grow: 1;
+	color: #555;
+}
+
+/* Login / register box in the middle of the page */
+.auth-box {
+	max-width: 420px;
+}
+
+/* The recovery code, shown once after sign-up and after a password reset.
+   Monospace so look-alike letters are easy to tell apart; one click selects all of it. */
+.recovery-code {
+	font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+	font-size: 1.2rem;
+	letter-spacing: 0.05em;
+	text-align: center;
+	padding: 0.75rem;
+	background-color: #f1f3f5;
+	border: 1px dashed #adb5bd;
+	border-radius: 0.375rem;
+	user-select: all;
+	word-break: break-all;
+}
+
+/* Unread notifications stand out */
+.notification-unread {
+	border-left: 4px solid #0d6efd;
+	background-color: #eef4ff;
+}
+
+/* The countdown on the pay page */
+.countdown {
+	font-size: 2rem;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Quantity inputs in the cart should not be too wide */
+.qty-input {
+	max-width: 90px;
+}
