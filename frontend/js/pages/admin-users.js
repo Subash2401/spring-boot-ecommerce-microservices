@@ -15,7 +15,7 @@ const message = document.getElementById('message');
 const list = document.getElementById('users');
 const pager = document.getElementById('pager');
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 let page = 0;
 let rowsOnPage = 0; // to step back one page when its last user is deleted
 

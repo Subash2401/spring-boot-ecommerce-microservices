@@ -1,6 +1,6 @@
-// Admin: every order (view only, no cancel), newest first, 20 per page.
+// Admin: every order (view only, no cancel), newest first, 10 per page.
 // Three requests per page:
-//   GET /orders/all?page=..&size=20          the orders
+//   GET /orders/all?page=..&size=10          the orders
 //   GET /users/names?ids=7,8,...            id -> username; a missing id = "deleted user"
 //   GET /payments/status?orderIds=1,2,...   payment status per order; none yet = "—"
 // The page is only SHOWN to admins; all three endpoints check the ADMIN role anyway.
@@ -17,7 +17,7 @@ const message = document.getElementById('message');
 const list = document.getElementById('orders');
 const pager = document.getElementById('pager');
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 let page = 0;
 
 async function loadOrders() {

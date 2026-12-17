@@ -27,7 +27,7 @@ const fields = {
 	quantity: document.getElementById('quantity'),
 };
 
-const PER_PAGE = 20;
+const PER_PAGE = 10;
 let page = 0;
 let editingId = null; // null = the form creates a new product
 

@@ -1,5 +1,5 @@
 // Product list (home page). Public: works without logging in.
-// GET /products?page=N&size=12 returns { content: [...], page: { number, totalPages, ... } }
+// GET /products?page=N&size=6 (PAGE_SIZE in config.js) returns { content: [...], page: { number, totalPages, ... } }
 
 import { api } from '../api.js';
 import { PAGE_SIZE } from '../config.js';
